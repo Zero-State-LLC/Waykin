@@ -48,6 +48,37 @@ final class SessionElapsedPresentationTests: XCTestCase {
         XCTAssertEqual(model.presentationElapsedSeconds(now: clock.now), 14, accuracy: 0.1)
     }
 
+    func testInterruptionFreezesPresentationUntilFreshResume() throws {
+        let location = FakeRealLocationProvider(status: .authorizedWhenInUse)
+        let clock = MutableClock(Date(timeIntervalSince1970: 1_700_000_100))
+        let model = try makeModel(location: location, now: { clock.now })
+        model.startRealCompanionWalk()
+        clock.now.addTimeInterval(8)
+        model.handleScenePhase(.inactive)
+        clock.now.addTimeInterval(12)
+        model.handleScenePhase(.background)
+        clock.now.addTimeInterval(60)
+        XCTAssertEqual(model.presentationElapsedSeconds(now: clock.now), 8, accuracy: 0.01)
+        model.handleScenePhase(.active)
+        clock.now.addTimeInterval(4)
+        XCTAssertEqual(model.presentationElapsedSeconds(now: clock.now), 12, accuracy: 0.01)
+    }
+
+    func testPausedPreviewCannotAdvanceTheMapOrCounters() throws {
+        let location = FakeRealLocationProvider(status: .denied)
+        let model = try makeModel(location: location)
+        model.startDemo(.calmDayWalk)
+        model.advanceDemo()
+        model.pauseDemo()
+        let count = model.pathProgress.acceptedSampleCount
+        let meters = model.pathProgress.metersAlongPath
+        model.advanceDemo()
+        XCTAssertEqual(model.pathProgress.acceptedSampleCount, count)
+        XCTAssertEqual(model.pathProgress.metersAlongPath, meters)
+        XCTAssertEqual(model.demoController.tickIndex, 1)
+        XCTAssertTrue(model.demoController.isPaused)
+    }
+
     func testDemoElapsedStillUsesSessionTickTime() throws {
         let location = FakeRealLocationProvider(status: .denied)
         let model = try makeModel(location: location)

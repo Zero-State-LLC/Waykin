@@ -96,8 +96,7 @@ else
   EXIT_CODE=1
 fi
 
-TEST_OUTPUT=$(swift test 2>&1 || true)
-if echo "$TEST_OUTPUT" | grep -q "Test Suite 'All tests' passed"; then
+if TEST_OUTPUT=$(swift test 2>&1) && grep -q "Test Suite 'All tests' passed" <<< "$TEST_OUTPUT"; then
   TEST_COUNT=$(echo "$TEST_OUTPUT" | grep -oE "Executed [0-9]+ tests" | tail -1 | awk '{print $2}' || echo "?")
   echo "swift test: PASS (${TEST_COUNT} tests)"
 else
@@ -114,6 +113,8 @@ if [ "$XCODEBUILD_AVAILABLE" = true ]; then
     echo "xcodebuild (WaykinApp): PASS"
   else
     echo "xcodebuild (WaykinApp): FAIL (see /tmp/waykin-xcodebuild.log)"
+    tail -60 /tmp/waykin-xcodebuild.log
+    EXIT_CODE=1
   fi
 else
   echo ""

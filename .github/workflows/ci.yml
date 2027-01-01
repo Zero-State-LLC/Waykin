@@ -10,22 +10,13 @@ permissions:
 
 jobs:
   build:
+    name: Repository contracts
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.x'
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        # Add your project's dependencies here, e.g.:
-        # pip install -r requirements.txt
-    - name: Run tests
-      run: |
-        # Add your test command here, e.g.:
-        # pytest
+      - uses: actions/checkout@v4
+      - run: python3 Tools/version.py check
+      - run: python3 -m unittest discover -s Tests -p test_skill_recipes.py
+      - run: make check-core-isolation test-core-isolation check-lira-usdz validate-collaboration
 
   # TypeScript core: parity tests against the committed Swift-generated vectors,
   # plus a check that the synced Lens copy of the core is not stale.
@@ -88,6 +79,26 @@ jobs:
         run: make test
       - name: Validate repository
         run: make validate
+      - name: Run native app tests
+        run: |
+          set -o pipefail
+          xcodebuild -scheme Waykin -project Waykin.xcodeproj -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro" \
+            -parallel-testing-enabled NO -only-testing:WaykinTests test 2>&1 | tee "$RUNNER_TEMP/native.log" | tail -80
+          grep -E 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/native.log"
+      - name: Run simulator journey
+        if: ${{ !cancelled() }}
+        run: make validate-simulator
+      - name: Upload build and test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-validation
+          path: |
+            /tmp/waykin-xcodebuild.log
+            ${{ runner.temp }}/native.log
+            ${{ runner.temp }}/waykin-ui.log
+          retention-days: 7
 
   # Swift side: regenerate all vector families, prove they are committed and
   # fresh, and always publish them for debugging.
@@ -102,6 +113,11 @@ jobs:
 
       - name: Generate vectors
         run: make vectors
+
+      - name: Compare optimized and debug exports
+        run: |
+          swift run -c release waykin-vectors --out "$RUNNER_TEMP/optimized"
+          diff -qr Tests/Vectors "$RUNNER_TEMP/optimized"
 
       - name: Verify committed vectors are fresh
         run: git diff --exit-code -- Tests/Vectors
