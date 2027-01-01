@@ -153,6 +153,7 @@ final class WaykinSmokeTests: XCTestCase {
         XCTAssertEqual(distance.label, "Distance")
         XCTAssertEqual(distance.value as? String, "0 meters")
 
+        capture("13_largest_text")
         let accessibilityIdentifiers = app.descendants(matching: .any)
             .allElementsBoundByAccessibilityElement
             .map(\.identifier)
@@ -192,6 +193,23 @@ final class WaykinSmokeTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    func testStationaryWalkEndsGentlyWithoutAnAward() {
+        launch(reset: true, location: "stationary")
+        beginRealWalk()
+        let end = app.buttons["waykin.session.end"]
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        end.tap()
+        let status = app.staticTexts["waykin.summary.saveStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.label.contains("No movement was confirmed"))
+        XCTAssertFalse(app.buttons["waykin.summary.bondUpdate"].exists)
+        XCTAssertEqual(app.staticTexts["waykin.summary.memoryWrite"].label, "MISSING")
+        capture("12_stationary")
+        app.buttons["waykin.summary.home"].tap()
+        XCTAssertTrue(app.staticTexts["waykin.memory.emptyInvite"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["waykin.memory.latest"].exists)
     }
 
     func testMemoryPersistsAcrossRelaunch() {

@@ -12,7 +12,10 @@ final class WalkTestLocationProvider: RealLocationProviding, ClockProviding {
     let authorizationStatus: CLAuthorizationStatus
     let locationServicesEnabled = true
 
-    private init(denied: Bool) {
+    private let moving: Bool
+
+    private init(denied: Bool, moving: Bool = false) {
+        self.moving = moving
         authorizationStatus = denied ? .denied : .authorizedWhenInUse
     }
 
@@ -22,7 +25,8 @@ final class WalkTestLocationProvider: RealLocationProviding, ClockProviding {
               let index = args.firstIndex(of: "-WAYKIN_TEST_LOCATION"),
               args.indices.contains(index + 1) else { return nil }
         switch args[index + 1] {
-        case "moving": return WalkTestLocationProvider(denied: false)
+        case "moving": return WalkTestLocationProvider(denied: false, moving: true)
+        case "stationary": return WalkTestLocationProvider(denied: false)
         case "denied": return WalkTestLocationProvider(denied: true)
         default: return nil
         }
@@ -36,8 +40,8 @@ final class WalkTestLocationProvider: RealLocationProviding, ClockProviding {
             now.addTimeInterval(2)
             onLocationSample?(LocationSample(
                 timestamp: now,
-                latitude: 0, longitude: Double(index) * 0.00002,
-                horizontalAccuracy: 5, reportedSpeedMetersPerSecond: 1.1
+                latitude: 0, longitude: moving ? Double(index) * 0.00002 : 0,
+                horizontalAccuracy: 5, reportedSpeedMetersPerSecond: moving ? 1.1 : 0
             ))
         }
     }

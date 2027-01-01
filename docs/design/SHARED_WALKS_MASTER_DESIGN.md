@@ -51,7 +51,7 @@ Preparation explains why the phone needs location during a real walk. Distinguis
 
 ### 3. Stay present
 
-Movement alone advances the world. Keep the existing seeded event rules and bounded pressure. The screen conveys a single current behavior, status in words, and large Pause or Resume and End controls. AR is an invitation to see Lira when the walker chooses. Denial or unsupported hardware must leave the same session accessible. Use the existing Echo palette, illustrated Lira states, semantic cues and system type scaling. Never make color, hearing or camera access the only way to understand a state. Do not instruct the walker to speed up, pursue a heading or keep the phone raised.
+Movement alone advances the world. Keep the existing seeded event rules and bounded pressure. The screen conveys a single current behavior, status in words, and large Pause or Resume and End controls. AR is an invitation to see Lira when the walker chooses. Denial or unsupported hardware must leave the same session accessible. Use the existing Echo palette, illustrated Lira states, semantic cues and system type scaling. Frame the authored portrait inside the orbit. Keep state words dark on light backgrounds and light on dark ones. Place Lira’s name and Bond together and use the form glyphs as selectors. Never make color, hearing or camera access the only way to understand a state. Do not instruct the walker to speed up, pursue a heading or keep the phone raised.
 
 A manual pause stays paused. An interruption suspends the visible clock too. Resume starts with a fresh anchor, without credit for movement during the gap. Demo has its own scripted timeline. Its pause freezes all seven beats, sound requests, map updates and receipt counters.
 
@@ -81,7 +81,7 @@ The Swift engine owns accepted distance. The app decides whether this session is
 
 ## Release evidence
 
-1. Replay Swift debug and release outputs, all six vector families and TypeScript source compiled for ES2019. Include awkward latitudes, the antimeridian, threshold edges, rejection, pause and reset. Preserve the numeric migration report.
+1. After installing the locked TypeScript dependencies, run **node scripts/check_shared_distance.mjs** on a Mac. Compare the generated Lens ES2019 helper to the Swift shipping implementation at both optimization levels on 60,175 coordinate pairs. Replay Swift debug and release outputs, all six vector families and TypeScript source compiled for ES2019. Include awkward latitudes, the antimeridian, threshold edges, rejection, pause and reset. Preserve the numeric migration report.
 2. Verify app-model outcomes for preview, no movement, an eligible walk, denial, interruption, idempotence, store failure and reopening. Exercise the phone UI in the simulator. Check text scaling, labels and escape paths with camera unavailable.
 3. On the exact candidate build, observe the authored Ember Fox replacing its fallback. Then repeat daylight walks with and without AR, with interrupted audio, poor signal and optional Health access. Follow [the physical protocol](../PHYSICAL_DEVICE_WALK_VALIDATION.md) and [field protocol](../FIELD_TEST_PROTOCOL.md). Pair privacy-filtered receipts with manual observations.
 4. For SPECS 27, run the same vectors in the editor and on hardware, attach a real scene and adapters, and complete the separate Lens acceptance matrix. The phone may be reviewed independently. Release of either target requires its own evidence.

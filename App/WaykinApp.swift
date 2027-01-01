@@ -1752,6 +1752,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
 struct HomeView: View {
     @Environment(WaykinAppModel.self) private var appModel
     @Environment(\.wkTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query(sort: \SessionMemoryRecord.createdAt, order: .reverse)
     private var memoryRecords: [SessionMemoryRecord]
 
@@ -1760,197 +1761,194 @@ struct HomeView: View {
             theme.background.ignoresSafeArea()
 
             ScrollView {
-            VStack(spacing: WKTokens.Space.lg) {
-                HStack {
-                    WKBondFilamentMark(size: 40)
-                    Spacer()
-                    Button {
-                        appModel.showsSettings = true
-                    } label: {
-                        WKIconView(icon: .settings, size: 22)
-                            .foregroundStyle(theme.textSecondary)
-                            .frame(minWidth: WKTokens.Space.minTouch, minHeight: WKTokens.Space.minTouch)
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("waykin.home.settings")
-                }
-                .padding(.top, WKTokens.Space.xs)
-
-                Text("Waykin")
-                    .font(WKTokens.TypeScale.title)
-                    .foregroundStyle(theme.textPrimary)
-                    .accessibilityIdentifier("waykin.home")
-
-                // Companion presence stage
-                LiraSessionFigure(presentation: appModel.homePresencePresentation)
-                    .frame(maxHeight: 200)
-                    .accessibilityIdentifier("waykin.home.lira")
-
-                // Bond orbital (relationship viz — not XP bar)
-                HStack(spacing: WKTokens.Space.md) {
-                    WKBondOrbitalRing(bondLevel: appModel.companion.bondLevel, size: 56)
-                    VStack(alignment: .leading, spacing: WKTokens.Space.xxs) {
-                        Text(appModel.companion.name)
-                            .font(.headline)
+                VStack(spacing: WKTokens.Space.lg) {
+                    HStack {
+                        WKBondFilamentMark(size: 40)
+                            .accessibilityHidden(true)
+                        Spacer()
+                        Text("Waykin")
+                            .font(.title2.weight(.semibold))
                             .foregroundStyle(theme.textPrimary)
-                        Text("Bond \(appModel.companion.bondLevel)")
-                            .font(WKTokens.TypeScale.caption)
-                            .foregroundStyle(theme.bondText)
-                    }
-                    Spacer(minLength: 0)
-                    LiraGlyphView(size: 36, skin: appModel.selectedLiraSkin)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Companion \(appModel.companion.name), Bond \(appModel.companion.bondLevel)")
-                .accessibilityIdentifier("waykin.home.bondRow")
-
-                lastWalk
-
-                if !appModel.demoMessage.isEmpty {
-                    Text(appModel.demoMessage)
-                        .font(.callout)
-                        .foregroundStyle(theme.textSecondary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("waykin.status")
-                }
-
-                // #126: product priority — real walk is primary CTA; demo is secondary.
-                // Primary CTA → Session Selection (Stage 6); still product-primary for real walk.
-                Button {
-                    if realWalkButtonDisabled {
-                        return
-                    }
-                    appModel.path.append(AppRoute.sessionSelect)
-                } label: {
-                    WKIconLabel(title: realWalkButtonTitle, icon: .beginSession)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(theme.guide)
-                .disabled(realWalkButtonDisabled)
-                .opacity(realWalkButtonDisabled ? theme.disabledOpacity : 1)
-                .accessibilityLabel(realWalkButtonTitle)
-                .accessibilityIdentifier("waykin.home.beginWalk.real")
-
-                Button {
-                    appModel.selectedWalkMode = .trail
-                    appModel.startDemo(.calmDayWalk)
-                } label: {
-                    WKIconLabel(title: "Demo Walk", icon: .beginSession)
-                        .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
-                }
-                .buttonStyle(.bordered)
-                .tint(theme.guide)
-                .accessibilityLabel("Demo Walk")
-                .disabled(!appModel.canStartWalk)
-                .accessibilityHint("Try a simulated walk without changing Bond or memories.")
-                .accessibilityIdentifier("waykin.beginWalk")
-
-
-                // Cosmetic skin picker — inline under bond (no full surface card)
-                VStack(alignment: .leading, spacing: WKTokens.Space.xs) {
-                    HStack(spacing: 8) {
-                        ForEach(LiraSkin.allCases) { skin in
-                            Button {
-                                appModel.selectedLiraSkin = skin
-                            } label: {
-                                VStack(spacing: 4) {
-                                    Circle()
-                                        .fill(skin.bodyBase(theme: theme))
-                                        .frame(width: 28, height: 28)
-                                        .overlay(
-                                            Circle()
-                                                .stroke(
-                                                    appModel.selectedLiraSkin == skin
-                                                        ? theme.focus
-                                                        : theme.textTertiary.opacity(0.35),
-                                                    lineWidth: appModel.selectedLiraSkin == skin ? 2 : 1
-                                                )
-                                        )
-                                    Text(skin.displayName)
-                                        .font(.caption2.weight(appModel.selectedLiraSkin == skin ? .semibold : .regular))
-                                        .foregroundStyle(
-                                            appModel.selectedLiraSkin == skin
-                                                ? theme.textPrimary
-                                                : theme.textSecondary
-                                        )
-                                }
-                                .frame(minWidth: 64, minHeight: 48)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(skin.displayName) form")
-                            .accessibilityAddTraits(appModel.selectedLiraSkin == skin ? .isSelected : [])
-                            .accessibilityIdentifier("waykin.home.skin.\(skin.rawValue)")
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("waykin.home")
+                        Spacer()
+                        Button {
+                            appModel.showsSettings = true
+                        } label: {
+                            WKIconView(icon: .settings, size: 22)
+                                .foregroundStyle(theme.textSecondary)
+                                .frame(minWidth: WKTokens.Space.minTouch, minHeight: WKTokens.Space.minTouch)
                         }
+                        .accessibilityLabel("Settings")
+                        .accessibilityIdentifier("waykin.home.settings")
                     }
-                    Text(appModel.selectedLiraSkin.unlockLine)
-                        .font(.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("waykin.home.skin.line")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, WKTokens.Space.xs)
 
-                if OperatorDebugFeature.showsTestDiagnostics {
-                    Text("Demo Mode")
-                        .font(.caption)
+                    VStack(spacing: WKTokens.Space.sm) {
+                        LiraSessionFigure(presentation: appModel.homePresencePresentation)
+                            .background(
+                                RadialGradient(
+                                    colors: [theme.guide.opacity(0.2), theme.guide.opacity(0)],
+                                    center: .center, startRadius: 32, endRadius: 132
+                                )
+                                .frame(width: 264, height: 264)
+                            )
+                            .accessibilityIdentifier("waykin.home.lira")
+
+                        companionIdentity
+                    }
+
+                    lastWalk
+
+                    if !appModel.demoMessage.isEmpty {
+                        Text(appModel.demoMessage)
+                            .font(.callout)
+                            .foregroundStyle(theme.textSecondary)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("waykin.status")
+                    }
+
+                    // #126: product priority — real walk is primary CTA; demo is secondary.
+                    // Primary CTA → Session Selection (Stage 6); still product-primary for real walk.
+                    Button {
+                        if realWalkButtonDisabled {
+                            return
+                        }
+                        appModel.path.append(AppRoute.sessionSelect)
+                    } label: {
+                        WKIconLabel(title: realWalkButtonTitle, icon: .beginSession)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(theme.guideText)
+                    .foregroundStyle(theme.isNight ? theme.background : theme.surface)
+                    .disabled(realWalkButtonDisabled)
+                    .opacity(realWalkButtonDisabled ? theme.disabledOpacity : 1)
+                    .accessibilityLabel(realWalkButtonTitle)
+                    .accessibilityIdentifier("waykin.home.beginWalk.real")
+
+                    Button {
+                        appModel.selectedWalkMode = .trail
+                        appModel.startDemo(.calmDayWalk)
+                    } label: {
+                        WKIconLabel(title: "Demo Walk", icon: .beginSession)
+                            .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(theme.guideText)
+                    .accessibilityLabel("Demo Walk")
+                    .disabled(!appModel.canStartWalk)
+                    .accessibilityHint("Try a simulated walk without changing Bond or memories.")
+                    .accessibilityIdentifier("waykin.beginWalk")
+
+
+                    // Keep the invitation and the last shared moment ahead of form choices.
+                    VStack(spacing: WKTokens.Space.sm) {
+                        AnyLayout(dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: WKTokens.Space.sm))
+                            : AnyLayout(HStackLayout(spacing: WKTokens.Space.sm))) {
+                            ForEach(LiraSkin.allCases) { skin in
+                                Button {
+                                    appModel.selectedLiraSkin = skin
+                                } label: {
+                                    VStack(spacing: WKTokens.Space.sm) {
+                                        LiraGlyphView(size: 44, skin: skin)
+                                            .clipShape(Circle())
+                                            .padding(3)
+                                            .overlay(
+                                                Circle()
+                                                    .stroke(
+                                                        appModel.selectedLiraSkin == skin
+                                                            ? theme.focus
+                                                            : theme.textTertiary.opacity(0.35),
+                                                        lineWidth: appModel.selectedLiraSkin == skin ? 2 : 1
+                                                    )
+                                            )
+                                        Text(skin.displayName)
+                                            .font(.caption.weight(appModel.selectedLiraSkin == skin ? .semibold : .regular))
+                                            .foregroundStyle(
+                                                appModel.selectedLiraSkin == skin
+                                                    ? theme.textPrimary
+                                                    : theme.textSecondary
+                                            )
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(skin.displayName) form")
+                                .accessibilityAddTraits(appModel.selectedLiraSkin == skin ? .isSelected : [])
+                                .accessibilityIdentifier("waykin.home.skin.\(skin.rawValue)")
+                            }
+                        }
+                        Text(appModel.selectedLiraSkin.unlockLine)
+                            .multilineTextAlignment(.center)
+                            .font(.caption)
+                            .foregroundStyle(theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("waykin.home.skin.line")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if OperatorDebugFeature.showsTestDiagnostics {
+                        Text("Demo Mode")
+                            .font(.caption)
+                            .foregroundStyle(theme.textTertiary)
+                            .accessibilityIdentifier("waykin.demo.mode")
+                    }
+
+                    Button {
+                        appModel.path.append(AppRoute.memoryHistory)
+                    } label: {
+                        WKIconLabel(title: "Memory History", icon: .history)
+                            .frame(minHeight: WKTokens.Space.minTouch)
+                    }
+                    .foregroundStyle(theme.guideText)
+                    .accessibilityIdentifier("waykin.memory.open")
+
+                    if OperatorDebugFeature.showsTestDiagnostics {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Location: \(String(describing: appModel.realLocationProvider.authorizationStatus))")
+                                .accessibilityIdentifier("waykin.location.authorization")
+                            Text("Signal: \(String(describing: appModel.liveSignalState))")
+                                .accessibilityIdentifier("waykin.location.status")
+                            Text("Live: \(appModel.isLiveSessionActive)")
+                                .accessibilityIdentifier("waykin.session.live")
+                                .accessibilityIdentifier("waykin.location.signalState")
+                            Text("Accepted: \(appModel.liveAcceptedCount) Rejected: \(appModel.liveRejectedCount)")
+                                .accessibilityIdentifier("waykin.location.acceptedCount")
+                        }
+                        .font(.caption2)
                         .foregroundStyle(theme.textTertiary)
-                        .accessibilityIdentifier("waykin.demo.mode")
-                }
-
-                Button {
-                    appModel.path.append(AppRoute.memoryHistory)
-                } label: {
-                    WKIconLabel(title: "Memory History", icon: .history)
-                        .frame(minHeight: WKTokens.Space.minTouch)
-                }
-                .foregroundStyle(theme.guideText)
-                .accessibilityIdentifier("waykin.memory.open")
-
-                if OperatorDebugFeature.showsTestDiagnostics {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Location: \(String(describing: appModel.realLocationProvider.authorizationStatus))")
-                            .accessibilityIdentifier("waykin.location.authorization")
-                        Text("Signal: \(String(describing: appModel.liveSignalState))")
-                            .accessibilityIdentifier("waykin.location.status")
-                        Text("Live: \(appModel.isLiveSessionActive)")
-                            .accessibilityIdentifier("waykin.session.live")
-                            .accessibilityIdentifier("waykin.location.signalState")
-                        Text("Accepted: \(appModel.liveAcceptedCount) Rejected: \(appModel.liveRejectedCount)")
-                            .accessibilityIdentifier("waykin.location.acceptedCount")
                     }
-                    .font(.caption2)
-                    .foregroundStyle(theme.textTertiary)
-                }
 
-                if OperatorDebugFeature.showsTestDiagnostics {
-                    VStack {
-                        Text("Persistence: \(appModel.persistenceMode)")
-                            .accessibilityIdentifier("waykin.persistence.mode")
-                        Text("State: \(appModel.persistenceLoadState.rawValue)")
-                            .accessibilityIdentifier("waykin.persistence.state")
-                        Text("MemCount: \(appModel.persistenceMemoryCount)")
-                            .accessibilityIdentifier("waykin.persistence.queryMemoryCount")
-                        Text("PathHash: \(appModel.persistenceStorePathHash)")
-                            .accessibilityIdentifier("waykin.persistence.storePathHash")
-                        Text(appModel.selectedLiraSkin.rawValue)
-                            .accessibilityIdentifier("waykin.home.skin.selected")
-                        Text(appModel.appearancePreference.rawValue)
-                            .accessibilityIdentifier("waykin.home.appearance.selected")
-                        Text(appModel.pathProgress.relation.rawValue)
-                            .accessibilityIdentifier("waykin.path.relation")
-                        Text(String(format: "%.2f", appModel.pathProgress.integrityPressure))
-                            .accessibilityIdentifier("waykin.path.pressure")
-                        Text(appModel.activityEnrichment.stepCadenceBand.rawValue)
-                            .accessibilityIdentifier("waykin.health.cadence")
+                    if OperatorDebugFeature.showsTestDiagnostics {
+                        VStack {
+                            Text("Persistence: \(appModel.persistenceMode)")
+                                .accessibilityIdentifier("waykin.persistence.mode")
+                            Text("State: \(appModel.persistenceLoadState.rawValue)")
+                                .accessibilityIdentifier("waykin.persistence.state")
+                            Text("MemCount: \(appModel.persistenceMemoryCount)")
+                                .accessibilityIdentifier("waykin.persistence.queryMemoryCount")
+                            Text("PathHash: \(appModel.persistenceStorePathHash)")
+                                .accessibilityIdentifier("waykin.persistence.storePathHash")
+                            Text(appModel.selectedLiraSkin.rawValue)
+                                .accessibilityIdentifier("waykin.home.skin.selected")
+                            Text(appModel.appearancePreference.rawValue)
+                                .accessibilityIdentifier("waykin.home.appearance.selected")
+                            Text(appModel.pathProgress.relation.rawValue)
+                                .accessibilityIdentifier("waykin.path.relation")
+                            Text(String(format: "%.2f", appModel.pathProgress.integrityPressure))
+                                .accessibilityIdentifier("waykin.path.pressure")
+                            Text(appModel.activityEnrichment.stepCadenceBand.rawValue)
+                                .accessibilityIdentifier("waykin.health.cadence")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(theme.textTertiary)
                     }
-                    .font(.caption2)
-                    .foregroundStyle(theme.textTertiary)
                 }
-            }
-            .padding(.horizontal, WKTokens.Space.screenMarginX)
-            .padding(.vertical, WKTokens.Space.lg)
+                .padding(.horizontal, WKTokens.Space.screenMarginX)
+                .padding(.vertical, WKTokens.Space.lg)
             }
         }
         .sheet(isPresented: Binding(
@@ -1963,6 +1961,25 @@ struct HomeView: View {
                 .liraSkin(appModel.selectedLiraSkin)
                 .preferredColorScheme(appModel.appearancePreference.preferredColorScheme)
         }
+    }
+
+    private var companionIdentity: some View {
+        AnyLayout(dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: WKTokens.Space.xs))
+            : AnyLayout(HStackLayout(spacing: WKTokens.Space.sm))) {
+            Text(appModel.companion.name)
+                .font(.title2.bold())
+                .foregroundStyle(theme.textPrimary)
+            HStack(spacing: WKTokens.Space.xs) {
+                WKIconView(icon: .bond, size: 18)
+                Text("Bond \(appModel.companion.bondLevel)")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(theme.bondText)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Companion \(appModel.companion.name), Bond \(appModel.companion.bondLevel)")
+        .accessibilityIdentifier("waykin.home.bondRow")
     }
 
     @ViewBuilder private var lastWalk: some View {
@@ -1981,8 +1998,9 @@ struct HomeView: View {
             .padding(WKTokens.Space.md)
             .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
         } else {
-            Text("Take a walk with Lira. Even a short one leaves a memory.")
-                .font(.callout)
+            Text("A few steps together can become a memory.")
+                .font(.body)
+                .multilineTextAlignment(.center)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("waykin.memory.emptyInvite")
@@ -2372,7 +2390,7 @@ struct ActiveSessionView: View {
                                 .frame(minWidth: WKTokens.Space.minTouch, minHeight: WKTokens.Space.minTouch)
                         }
                         .buttonStyle(.bordered)
-                        .tint(theme.guide)
+                        .tint(theme.guideText)
                         .accessibilityLabel("Open AR companion")
                         .accessibilitySortPriority(1.8)
                         .accessibilityIdentifier("waykin.session.openARCompanion")
@@ -2424,6 +2442,7 @@ struct ActiveSessionView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(appModel.demoController.isRunning || appModel.isLiveSessionActive)
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: appModel.realWalkState) { _, state in
             if state == .failed {
                 showsARCompanion = false
@@ -2819,7 +2838,7 @@ struct BondUpdateView: View {
                     .accessibilityIdentifier("waykin.bondUpdate.headline")
                 HStack(spacing: WKTokens.Space.md) {
                     WKBondOrbitalRing(bondLevel: appModel.companion.bondLevel, size: 88)
-                    Text("Every walk together adds one point to your Bond.")
+                    Text("Each saved walk adds one point to your Bond.")
                         .font(.callout)
                         .foregroundStyle(theme.textSecondary)
                         .multilineTextAlignment(.leading)
@@ -2874,7 +2893,7 @@ struct SessionSummaryView: View {
                         Text(appModel.selectedWalkMode.title)
                             .font(.subheadline.weight(.semibold))
                     }
-                    .foregroundStyle(appModel.selectedWalkMode.accent(in: theme))
+                    .foregroundStyle(theme.textSecondary)
                     .accessibilityIdentifier("waykin.summary.mode")
 
                     // #148: skin-correct still + relationship hero
@@ -2932,10 +2951,10 @@ struct SessionSummaryView: View {
                     }
                     .accessibilityIdentifier("waykin.summary.stats")
 
-                    if let pathLine = summary.pathPresentationLine {
+                    if appModel.walkEnding != .noMovement, let pathLine = summary.pathPresentationLine {
                         Text(pathLine)
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(theme.guide)
+                            .foregroundStyle(theme.guideText)
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("waykin.summary.path")
                     }
