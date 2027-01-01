@@ -2874,6 +2874,7 @@ struct BondUpdateView: View {
 
 struct SessionSummaryView: View {
     let summary: SessionSummary
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(WaykinAppModel.self) private var appModel
     @Environment(\.wkTheme) private var theme
 
@@ -2896,9 +2897,12 @@ struct SessionSummaryView: View {
                     .foregroundStyle(theme.textSecondary)
                     .accessibilityIdentifier("waykin.summary.mode")
 
-                    // #148: skin-correct still + relationship hero
-                    LiraSessionFigure(presentation: summaryPresencePresentation)
-                        .frame(maxHeight: 160)
+                    // The live celebration expands past its layout bounds. Keep
+                    // the pulsing 176 pt orbit inside the 160 pt summary slot.
+                    let portrait = summaryPresencePresentation
+                    LiraSessionFigure(presentation: portrait)
+                        .scaleEffect(min(1, 0.85 / portrait.presenceScale))
+                        .frame(height: 160)
                         .liraSkin(appModel.selectedLiraSkin)
                         .accessibilityIdentifier("waykin.summary.lira")
 
@@ -2918,7 +2922,9 @@ struct SessionSummaryView: View {
                             .accessibilityIdentifier("waykin.summary.saveStatus")
                     }
                     if appModel.walkEnding == .saved {
-                        HStack(spacing: WKTokens.Space.md) {
+                        AnyLayout(dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: WKTokens.Space.sm))
+                            : AnyLayout(HStackLayout(spacing: WKTokens.Space.md))) {
                             WKBondOrbitalRing(bondLevel: appModel.companion.bondLevel, size: 52)
                             Text(bondDeltaText)
                                 .font(.title3.weight(.semibold))
@@ -2937,7 +2943,9 @@ struct SessionSummaryView: View {
                             .accessibilityIdentifier("waykin.session.closing")
                     }
 
-                    HStack(spacing: 24) {
+                    AnyLayout(dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: WKTokens.Space.md))
+                        : AnyLayout(HStackLayout(spacing: 24))) {
                         summaryMetric(
                             value: elapsedSummaryText,
                             label: "Time",
@@ -2979,6 +2987,7 @@ struct SessionSummaryView: View {
                             appModel.path.append(AppRoute.bondUpdate(summary.id))
                         } label: {
                             WKIconLabel(title: "Bond update", icon: .bond)
+                                .foregroundStyle(WKTokens.Day.textPrimary)
                                 .frame(maxWidth: .infinity, minHeight: 56)
                         }
                         .buttonStyle(.borderedProminent)
@@ -2990,6 +2999,7 @@ struct SessionSummaryView: View {
                         appModel.path.append(AppRoute.sanctuary)
                     } label: {
                         WKIconLabel(title: "Sanctuary", icon: .sanctuary)
+                            .foregroundStyle(theme.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
                     }
                     .buttonStyle(.bordered)
