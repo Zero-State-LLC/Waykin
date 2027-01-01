@@ -1,10 +1,10 @@
 {
-  "distanceToleranceMeters" : 0.050000000000000003,
+  "distanceToleranceMeters" : 0,
   "family" : "movement",
   "schemaVersion" : 1,
   "source" : {
     "generatedBy" : "WaykinVectorExport",
-    "swiftTree" : "94eaeb810901d089f89d17ed631534a4b56b0da6"
+    "swiftTree" : "70f04c89cd591fd41ca425faa0b5ac2103299c36"
   },
   "steps" : [
     {
@@ -931,6 +931,448 @@
         "longitude" : 0.010019999999999999,
         "reportedSpeedMetersPerSecond" : 0.25,
         "timestamp" : 1035
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1040
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 0,
+          "longitude" : 0,
+          "speed" : 0,
+          "timestamp" : 1040
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 31,
+      "receivedAt" : 1040,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 0,
+        "longitude" : 0,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1040
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : true,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 1.9903369647887739,
+          "disposition" : "accepted",
+          "timestamp" : 1042
+        },
+        "distanceDelta" : 3.9806739295775477,
+        "isMoving" : true,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 3.6000000000000001e-05,
+          "longitude" : 0,
+          "speed" : 1.9903369647887739,
+          "timestamp" : 1042
+        },
+        "sampleInterval" : 2
+      },
+      "index" : 32,
+      "receivedAt" : 1042,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 3.6000000000000001e-05,
+        "longitude" : 0,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1042
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1050
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 35,
+          "longitude" : 179.99999,
+          "speed" : 0,
+          "timestamp" : 1050
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 33,
+      "receivedAt" : 1050,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 35,
+        "longitude" : 179.99999,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1050
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : true,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0.9128816967515555,
+          "disposition" : "accepted",
+          "timestamp" : 1052
+        },
+        "distanceDelta" : 1.825763393503111,
+        "isMoving" : true,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 35,
+          "longitude" : -179.99999,
+          "speed" : 0.9128816967515555,
+          "timestamp" : 1052
+        },
+        "sampleInterval" : 2
+      },
+      "index" : 34,
+      "receivedAt" : 1052,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 35,
+        "longitude" : -179.99999,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1052
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1060
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 89.999989999999997,
+          "longitude" : 0,
+          "speed" : 0,
+          "timestamp" : 1060
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 35,
+      "receivedAt" : 1060,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 89.999989999999997,
+        "longitude" : 0,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1060
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : true,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 1.1169397959458067,
+          "disposition" : "accepted",
+          "timestamp" : 1062
+        },
+        "distanceDelta" : 2.2338795918916134,
+        "isMoving" : true,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 89.999989999999997,
+          "longitude" : 180,
+          "speed" : 1.1169397959458067,
+          "timestamp" : 1062
+        },
+        "sampleInterval" : 2
+      },
+      "index" : 36,
+      "receivedAt" : 1062,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 89.999989999999997,
+        "longitude" : 180,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1062
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1070
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 0,
+          "longitude" : 0,
+          "speed" : 0,
+          "timestamp" : 1070
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 37,
+      "receivedAt" : 1070,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 0,
+        "longitude" : 0,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1070
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 10001965.176436728,
+          "disposition" : "rejectedImplausibleDisplacement",
+          "timestamp" : 1072
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : null,
+        "sampleInterval" : 0
+      },
+      "index" : 38,
+      "receivedAt" : 1072,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : -1.0000000000000001e-05,
+        "longitude" : 179.99999,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1072
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1080
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : -80,
+          "longitude" : -179.999,
+          "speed" : 0,
+          "timestamp" : 1080
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 39,
+      "receivedAt" : 1080,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : -80,
+        "longitude" : -179.999,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1080
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0.74999982392930598,
+          "disposition" : "accepted",
+          "timestamp" : 1082
+        },
+        "distanceDelta" : 0,
+        "isMoving" : true,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : -80.000009497787232,
+          "longitude" : -179.99894530132462,
+          "speed" : 0.74999982392930598,
+          "timestamp" : 1082
+        },
+        "sampleInterval" : 2
+      },
+      "index" : 40,
+      "receivedAt" : 1082,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : -80.000009497787232,
+        "longitude" : -179.99894530132462,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1082
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1090
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 0,
+          "longitude" : 0,
+          "speed" : 0,
+          "timestamp" : 1090
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 41,
+      "receivedAt" : 1090,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 0,
+        "longitude" : 0,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1090
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : true,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 1.1131949079327357,
+          "disposition" : "accepted",
+          "timestamp" : 1092
+        },
+        "distanceDelta" : 2.2263898158654714,
+        "isMoving" : true,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : 0,
+          "longitude" : 2.0000000000000002e-05,
+          "speed" : 1.1131949079327357,
+          "timestamp" : 1092
+        },
+        "sampleInterval" : 2
+      },
+      "index" : 42,
+      "receivedAt" : 1092,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : 0,
+        "longitude" : 2.0000000000000002e-05,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1092
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0,
+          "disposition" : "awaitingFreshAnchor",
+          "timestamp" : 1100
+        },
+        "distanceDelta" : 0,
+        "isMoving" : false,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : -80,
+          "longitude" : -179.999,
+          "speed" : 0,
+          "timestamp" : 1100
+        },
+        "sampleInterval" : 0
+      },
+      "index" : 43,
+      "receivedAt" : 1100,
+      "resetBefore" : true,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : -80,
+        "longitude" : -179.999,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1100
+      }
+    },
+    {
+      "expected" : {
+        "diagnostic" : {
+          "accumulatedDistance" : false,
+          "accuracyBucket" : "precise",
+          "derivedSpeedMetersPerSecond" : 0.74999982392930598,
+          "disposition" : "accepted",
+          "timestamp" : 1102
+        },
+        "distanceDelta" : 0,
+        "isMoving" : true,
+        "point" : {
+          "altitude" : 10,
+          "latitude" : -80.000009497787232,
+          "longitude" : -179.99894530132462,
+          "speed" : 0.74999982392930598,
+          "timestamp" : 1102
+        },
+        "sampleInterval" : 2
+      },
+      "index" : 44,
+      "receivedAt" : 1102,
+      "resetBefore" : false,
+      "sample" : {
+        "altitude" : 10,
+        "horizontalAccuracy" : 5,
+        "latitude" : -80.000009497787232,
+        "longitude" : -179.99894530132462,
+        "reportedSpeedMetersPerSecond" : "NaN",
+        "timestamp" : 1102
       }
     }
   ],
