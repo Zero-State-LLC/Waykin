@@ -179,7 +179,7 @@ The core module is `Assets/Scripts/core/index.ts`. Lens scripts import only from
 
 ### 3.2 Lens script files
 
-**Core port signature note (2026-10-13, #23; T044 still open):** the
+**Core port signature note (#23, #30, T044 reviewed in draft #31)**. The
 TypeScript boundary is present and exercised by
 `packages/waykin-core-ts/test/publicSurface.test.ts`. This is compilation and
 composition evidence, not completed Swift parity or an attached Lens runtime.
@@ -446,7 +446,7 @@ The states are `idle → intro → permissions → safety → (demo | walk) acti
 | summary | Btn_Done | intro | |
 | summary | Btn_Replay | memories | Show MemoriesPanel; replay from Memories (PRS-073). |
 
-Bond delta rules: userStop always gives `+1`; non-user ends follow D-109 (≥ 60 s). Demo uses `result.bondDelta` (`:817`). Behavior-spec overrides this per D-324.
+For the updated product policy see [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md). The future Lens adapter awards +1 after a committed real walk with accepted moving distance. Preview results are hypothetical. Do not persist them or credit a stationary start. Lens storage and its field checks remain separate work.
 
 At 15:00 and 20:00 of active time, HUD line 2 shows the BEH-031 copy for 4000 ms (D-107; rendered per D-216). At 30:00 the walk auto-ends and leads to the summary.
 

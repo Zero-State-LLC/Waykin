@@ -100,10 +100,10 @@ list lives there.
 
 One TypeScript source serves both the parity tests and the lens.
 
-**Current limit:** The synced source still uses `BigInt`/`bigint` and the Lens
-target is ES2019. Passing Node 22 seed-event parity and sync checks does **not**
-prove Lens compilation. T011 must replace it with an ES2019-safe `2×uint32`
-implementation and run Swift-vector parity again before T003/T023 Preview claims.
+The synced TypeScript uses two 32-bit words for UInt64 and the shared WGS84
+inverse. CI checks the ES2019 target, all six Swift vector families and the
+generated copy. Editor and hardware verification still require T003/T023.
+See the [shared walk design](../../docs/design/SHARED_WALKS_MASTER_DESIGN.md).
 
 ```text
 packages/waykin-core-ts/src/*.ts   (source of truth, npm + node:test)

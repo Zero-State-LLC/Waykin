@@ -278,8 +278,8 @@ Each entry ends with a decision line for Danny. Gap IDs refer to `gap-audit.md`.
 - **Danny**: yes / no / change
 
 ### D-038 Distance formula
-- **Status**: accepted (Danny, 2026-10-11 11:03 PM PT)
-- **Recommended default**: Haversine with R = 6 371 008.8 m. Movement vectors must match within ±0.05 m (D-100).
+- **Status**. Historical choice superseded for new walks by [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md) and revised D-100 in #30.
+- **Revised decision**. Replace the original 6 371 008.8 m sphere and 5 cm allowance with shared WGS84 and zero tolerance. Keep the previous evidence and saved results.
 - **Affects**: GAP-GPS-05.
 - **Danny**: yes / no / change
 
@@ -499,7 +499,7 @@ Doc keys: B = behavior-spec, P = presentation-spec, L = lens-studio-build. A "CF
 
 | ID | Title | Recommended default | Doc |
 |---|---|---|---|
-| D-100 | Distance function | Haversine, R = 6 371 008.8 m; movement vectors ±0.05 m | B |
+| D-100 | Distance function | Shared WGS84 inverse, all movement fields exact (#30) | B |
 | D-101 | No GPS speed | `reportedSpeed = NaN` | B |
 | D-102 | Duplicate fixes | Dropped in the adapter | B |
 | D-103 | Tick cadence | One core update per accepted sample | B |
@@ -613,7 +613,7 @@ Each resolution is binding as **proposed** until Danny accepts or changes it (ta
 | CF-24 | Panel inventory | LSB: Intro, HUD, Summary, Notice; P adds Permissions, Safety, Memories, error; B adds Recovery | Use the union: Intro(Home), Permissions, Safety, HUD, Summary, Memories, Recovery, Error (replaces Notice), Debug (D-055). |
 | CF-25 | Summary copy | B "Bond deepened +d"; P `Bond +d / Bond d / Bond held`; D-051 "Back to Home" | Use **PRS-058** (iOS `3017-3022`) and the button `Done`. |
 | CF-26 | Events label | D-050 / D-126 "{n} moments"; P `Moments / {n}` | Use the P metric layout. |
-| CF-27 | Movement distance tolerance | D-038 1e-6 m; D-100 ±0.05 m | **D-100**. |
+| CF-27 | Movement distance tolerance | Earlier D-038 and D-100 tolerances superseded | **Revised D-100**, zero. |
 | CF-28 | Reported speed | D-039 NaN; LSB −1 | **NaN**. Both hit the fallback; NaN is canonical. |
 | CF-29 | Permissions | GAP-PUB-01 / FR-014 RawLocation + Internet; D-301 RawLocation only | **D-301**, but verify it in TST-051 and at publish (T073). If GPS fails without Internet, add `InternetModule` and amend D-301. |
 | CF-30 | Lens OS pause | D-036 platform event; BEH-029 > 5 s frame-gap proxy | Use the event if T069 finds one; otherwise use the proxy. Both lead to an implicit pause and ERR-LIFE-02 with no auto-resume. |

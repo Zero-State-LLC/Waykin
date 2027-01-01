@@ -13,7 +13,7 @@
 **Corrections to existing spec-set text.** These are flagged deliberately, and each one includes its reasoning.
 
 1. `data-model.md:103-110` labels pursuit phases as "inactive → active → intensified → fading" (INFERRED). The OBSERVED Swift enum is `inactive, noticed, approaching, close, fading` (`Sources/WaykinCore/Domain/Models.swift:143-145`). This spec uses the Swift enum. (GAP-B-SM-03)
-2. `contracts/core-parity.md:39-43` requires bit-exact parity everywhere. Movement distance in Swift comes from `CLLocation.distance` (`Sources/WaykinCore/Location/MovementIntegrity.swift:291-294`), which TypeScript can't reproduce bit-exactly. Seed and event vectors stay bit-exact. Movement vectors use a tolerance (D-100). (GAP-B-GPS-02)
+2. **Revised D-100 (#30).** Swift and TypeScript now share an ordered WGS84 inverse. All movement fields, including derived speed, must replay exactly. The original platform-distance conflict is documented in the October studies. (GAP-B-GPS-02)
 3. iOS "follow" places Lira beside and slightly *behind* the walker (`App/AR/ARWorldCommandRenderer.swift:521-523`). Spectacles renders only content in front of the wearer within a portrait field of view (SNAP DOC introduction-to-spatial-design, "Unique to Spectacles"), so a position behind the walker is invisible. The Lens therefore keeps Lira forward (D-202/D-203). (GAP-B-LIRA-02)
 
 ---
@@ -440,7 +440,7 @@ watchdog each frame:
 10. Smooth speed with a 3-sample mean, then apply hysteresis: start moving at ≥ 0.55 m/s and stop at ≤ 0.25 m/s.
 11. Add distance only while moving and only when distance ≥ 1.5 m.
 
-**BEH-036 Distance function (D-100)**: Use haversine with R = 6 371 008.8 m. Movement vectors assert distances within ±0.05 m and dispositions exactly. RNG and event vectors stay bit-exact.
+**BEH-036 Distance function (D-100)**. Compute surface metres with the shared WGS84 inverse in *PortableGeodesic.swift* and *portableGeodesic.ts*. Replay the entire Swift result exactly, including distance, speed, decisions and diagnostics. No rounding, tolerance or change to any threshold.
 
 **BEH-037 Downstream**: Only `accepted` snapshots advance the experience (`App/WaykinApp.swift:1295-1331`).
 
@@ -572,7 +572,7 @@ watchdog each frame:
 | GAP-B-LIFE-04 | Thermal and power end | D-116, NC-11 | SNAP DOC lens-performance-overlay |
 | GAP-B-LIFE-05 | Length prompts and timeout | D-107, NC-10 | `spec.md` edge cases |
 | GAP-B-GPS-01 | Poll and dedupe loop | Source plus D-102 | SNAP DOC location |
-| GAP-B-GPS-02 | Distance parity impossible bit-exact | Correction, D-100 | `MovementIntegrity.swift:291-294` |
+| GAP-B-GPS-02 | Nonportable platform distance | Resolved by revised D-100 | [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md) |
 | GAP-B-GPS-03 | No speed field | D-101 | SNAP DOC location (GeoPosition fields) |
 | GAP-B-GPS-04 | Accuracy gating on device | NC-12 | `MovementIntegrity.swift:148` |
 | GAP-B-GPS-05 | No-fix and lost timeouts | D-110, D-111 | — |
@@ -589,7 +589,7 @@ watchdog each frame:
 
 | ID | Title | Recommended default | Alternatives | Why |
 |---|---|---|---|---|
-| D-100 | Movement distance function | Haversine, R = 6 371 008.8 m; movement vectors ±0.05 m | Vincenty; export Swift distances in vectors | CLLocation's algorithm isn't portable; event parity stays exact. |
+| D-100 | Movement distance function | Shared WGS84 inverse, exact movement replay | Original sphere and platform distance | Same inputs must produce the same decisions. |
 | D-101 | Missing GPS speed | `reportedSpeed = NaN`, so distance-over-time fallback | Derive from the platform if a field appears | GeoPosition exposes no speed. |
 | D-102 | Duplicate positions | Drop same-timestamp positions in the adapter | Feed to core (`rejectedDuplicate`) | Avoids false reject streaks that push the path to `strained`. |
 | D-103 | Real-walk tick cadence | One core update per accepted sample | Fixed timer | iOS parity (`WaykinApp.swift:1254-1331`). |

@@ -18,7 +18,7 @@
 | human | Blender, device, and docs work |
 | Danny | Product decisions |
 
-The core port is incremental: PR #17 merged T002/T005 and the seed-event subset of T007/T008/T012/T016/T017 to `main`; the remaining vector families, ES2019-safe UInt64, and Experience-layer parity are open. Lens tasks consume the `core/index.ts` surface (L §3.1) only after T044 verifies it. A merged subset is not full parity.
+The first subset landed in PR #17. Draft #31 integrates the work in #26 and supersedes its distance model. The following status applies to this branch. The editor and device remain separate acceptance stages.
 
 **Markers**:
 
@@ -53,27 +53,20 @@ The core port is incremental: PR #17 merged T002/T005 and the seed-event subset 
 On 2026-10-13 the user authorized Codex to take over this phase for SPECS 27.
 Execution and acceptance are tracked in `Zero-State-LLC/Waykin#23`; use the
 scoped issue-local coordination protocol while legacy-board sync is pending.
-Status: In Progress on `codex/23-specs27-core-port`: companion runtime/matrix
-ported locally along with path progress/audio coupling/copy; 54 tests pass
-with a fallback compiler. Complete Swift-vector parity remains pending
-(see `CORE_PORT_20261013_COMPANION.md` and `CORE_PORT_20261013_PATH.md`).
-T044 remains a verification task;
-its instruction not to edit core does not prohibit the separately authorized
-Phase 2 port. No task is completed by this ownership change.
-Source audit confirms `uint64.ts` already uses two uint32 words. Earlier
-BigInt-only status notes below are historical, not instructions to replace
-that implementation; its tests and ES2019 checks still require verification.
+The #30 implementation brings the port and iPhone onto shared WGS84. The
+[October baseline](../../docs/design/receipts/CORE_PORT_20261013_LIVE_PARITY.md) preserves the prior
+failure. See [#31](https://github.com/Zero-State-LLC/Waykin/pull/31) for
+the current verification results. Earlier estimates below are historical.
 
 - T006 BigInt spike: resolved by NC-04 (no BigInt in Lens code; use 2×uint32).
-- T007–T010 Swift vector exporter and vectors. The movement vectors must include the D-100 ±0.05 m tolerance field.
+- T007–T010 Swift vector exporter and vectors. The movement tolerance field must be zero under revised D-100.
 - **Vector schemas (per family).** `contracts/seed-event-vectors.schema.json` covers **only** `Tests/Vectors/seed-event/**`. Each other family (movement, companion, pursuit, bond-memory, demo) gets its own `contracts/<family>-vectors.schema.json`, written in the same task that creates its vectors (T009/T010), and lives in `Tests/Vectors/<family>/`. A family cannot be marked done until its schema exists. T016 validates each `Tests/Vectors/<family>/*.json` against its own family schema. A vector file with no matching family schema fails validation.
 - T011–T015 Core modules. **T012** (`WorldEventGenerator` module) is a stateful struct whose RNG advances across `evaluate` calls. The PR #17 vectors exercise it that way (`Sources/WaykinVectorExport/main.swift:158-162` on the port branch), and that is correct for the module. **T013–T015** (the Experience/runtime layer) MUST create a new `WorldEventGenerator(seed: eventSeed)` on every movement update, as shipped iOS gameplay does (`Sources/WaykinCore/Experiences/Experiences.swift:118-126`). Cooldown history arrives through `lastEventElapsed` and `lastEventElapsedByKind`, not through RNG state (GA C4, clarified 2026-10-11). Add an Experience-level vector (multi-tick walk through `Experiences.swift`) so that both layers are pinned. CI: the vector export job runs on `macos-26`; `macos-15` fails Swift 6 concurrency checks in `PersistenceStore.swift`.
 - T016 Parity tests.
 - T017 CI job.
-- Status (merged PR #17): T007/T008 seed-event fixtures, T012 generator layer, and T016/T017 seed-event test/CI subset are done; none establishes the remaining families. T011 BigInt path is Node-only; ES2019 2×uint32 remains open (NC-04). Open: T006 (Lens-safe confirmation), T009/T010, T011 (2×uint32), T013–T015, remaining T016/T017 coverage. Generator-module RNG persistence does not prove Experience per-tick fresh-generator parity.
-- Acceptance owned by that PR: TST-001..TST-011.
+- Draft #31 contains all six Swift fixture families, the two-word ES2019 UInt64 path, public surface composition tests, exact movement replay and CI checks. Require the reviewed revision to pass all of these before integration.
 
-- [ ] T044 [+] core-TS: Verify the published `core/index.ts` exports against L §3.1. File a mismatch note in the core PR. Do not edit the core. Depends on T016.
+- [x] T044 [+] core-TS. Verified L §3.1 via *packages/waykin-core-ts/test/publicSurface.test.ts*. The adapter uses *applyCommand* and *applyEvent* for Swift overloads. See the L §3.2 signature note and #31. This verifies the TypeScript boundary only.
 
 ## Phase 2b: Lens logic (pure, Node-tested)
 
@@ -158,7 +151,7 @@ All Phase 2b tasks depend on T043 and T044.
 
 - T001/T039 are the completed governance/spec gates; implementation, parity, Preview, and device gates remain open.
 - T038 gates T040. T040 must finish before Phase 2b is merged; work may start on the proposed defaults.
-- The remaining core families and Lens-safe UInt64 work (T006, T009–T017) must land before T044 can certify the complete L §3.1 surface. T044 gates Phase 2b.
+- The #31 export review covers T044. T043 and an integrated, green core still gate Phase 2b.
 - T043 gates Phase 2b.
 - T003 gates T046 and T050–T053.
 - T045 must finish before T046, and T046 before T019.

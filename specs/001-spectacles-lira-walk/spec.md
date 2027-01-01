@@ -133,7 +133,7 @@ See `data-model.md`.
 - **NC-03**: Consumer Specs battery life is not established here; on-device drain remains `NOT_COMPUTABLE` until T202/TST-071 receipts.
 - **NC-05/NC-50/NC-51**: Reconfirm current Spectacles Developer Program pricing and terms before procurement; do not infer them from historic pricing.
 - **CF-29**: Mobile Kit combined with sensitive location is outside this MVP; phase-2 publishability requires a separate decision.
-- **D-324**: Swift iOS gameplay and exported vectors govern core parity. Spectacles-specific presentation defaults follow accepted B/P/L decisions; whether iOS remains the primary shipped product is a separate product decision.
+- **D-324**. Swift gameplay and exported vectors govern core parity. iPhone leads shipping priority under [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md). The standalone Lens follows accepted B/P/L presentation decisions. #30 governs the shared distance model and new walk eligibility.
 
 ## Workflows
 

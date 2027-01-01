@@ -2,7 +2,12 @@
 
 This file is a repository-readable coordination surface for humans and coding agents. GitHub issues and pull requests remain the authoritative records.
 
-Last updated: 2026-10-13 (SPECS 27 core-port intake). Historical iOS rows below
+[Issue #30](https://github.com/Zero-State-LLC/Waykin/issues/30) and
+[draft #31](https://github.com/Zero-State-LLC/Waykin/pull/31) integrate the iPhone
+experience and standalone Lens distance work. See the [handoff](../handoff/NEXT.md)
+for current review scope and evidence.
+
+The 2026-10-13 snapshot follows (SPECS 27 core-port intake). Historical iOS rows below
 retain their original 2026-07-29 status and are not fresh board evidence.
 
 ## SPECS 27 Kanban snapshot
