@@ -98,12 +98,24 @@ jobs:
           retention-days: 7
 
   simulator:
-    name: iPhone simulator journeys
+    name: iPhone simulator journeys (${{ matrix.size }})
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [compact, large]
     runs-on: macos-26
     timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
+      - name: Select simulator
+        run: |
+          if [[ "${{ matrix.size }}" == "compact" ]]; then
+            xcrun simctl create "Waykin Compact" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+            echo "WAYKIN_SIMULATOR_NAME=Waykin Compact" >> "$GITHUB_ENV"
+          else
+            echo "WAYKIN_SIMULATOR_NAME=iPhone 17 Pro Max" >> "$GITHUB_ENV"
+          fi
       - name: Run simulator journey
         timeout-minutes: 24
         run: make validate-simulator
@@ -117,7 +129,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-validation
+          name: simulator-validation-${{ matrix.size }}
           path: |
             ${{ runner.temp }}/waykin-ui.log
             ${{ runner.temp }}/screens

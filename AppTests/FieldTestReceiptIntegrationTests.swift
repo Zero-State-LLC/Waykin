@@ -203,6 +203,29 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         XCTAssertEqual(model.persistenceMemoryCount, 0)
     }
 
+    func testDiagnosticsFailureDoesNotUndoASuccessfulCommit() async throws {
+        let store = ReceiptCaptureStore()
+        let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 2_000))
+        let provider = ReceiptLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(clock: clock, provider: provider, failCount: true, receiptStore: store)
+        let initialBond = model.companion.bondLevel
+        model.startRealCompanionWalk()
+        provider.emit(sample(at: clock.now))
+        clock.now.addTimeInterval(2)
+        provider.emit(sample(at: clock.now, northMeters: 2, speed: 1))
+        model.endRealSession()
+        model.endRealSession()
+        await model.waitForPendingPersistence()
+
+        XCTAssertEqual(model.walkEnding, .saved)
+        XCTAssertEqual(model.persistenceMemoryCount, 1)
+        XCTAssertEqual(try model.persistenceStore.memoryCount(), 1)
+        XCTAssertEqual(try model.persistenceStore.loadCompanion()?.bondLevel, initialBond + 1)
+        XCTAssertEqual(model.companion.bondLevel, initialBond + 1)
+        XCTAssertEqual(store.receipts.single?.summary.memoryWritten, true)
+        XCTAssertEqual(store.receipts.single?.summary.bondDelta, 1)
+    }
+
     func testPhysicalReceiptAggregatesAcceptedAndRejectedSamples() async throws {
         let store = ReceiptCaptureStore()
         let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 2_000))
@@ -381,13 +404,20 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         clock: ReceiptTestClock,
         audio: (any AudioCuePlaying)? = nil,
         provider: ReceiptLocationProvider = ReceiptLocationProvider(status: .authorizedWhenInUse),
+        failCount: Bool = false,
         receiptStore: (any FieldTestReceiptStoring)?
     ) throws -> WaykinAppModel {
         let schema = Schema([CompanionRecord.self, SessionMemoryRecord.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: configuration)
+        let store = PersistenceStore(modelContainer: container)
+        var persistence: (any WaykinPersistenceServing)?
+        if failCount {
+            persistence = CountReadFailure(store: try XCTUnwrap(store.makeGateway()))
+        }
         return WaykinAppModel(
-            persistenceStore: PersistenceStore(modelContainer: container),
+            persistenceStore: store,
+            persistence: persistence,
             audioPlayer: audio ?? ReceiptAudioSpy(),
             movementEngine: MovementEngine(
                 clock: clock,
@@ -531,4 +561,29 @@ private struct IntegrationAssetLocator: AudioAssetLocating {
 
 private extension Array {
     var single: Element? { count == 1 ? first : nil }
+}
+
+/// Forward every operation to SwiftData except the optional diagnostic read.
+private struct CountReadFailure: WaykinPersistenceServing {
+    let store: any WaykinPersistenceServing
+    var availability: PersistenceAvailability { get async { await store.availability } }
+    var storeURL: URL? { get async { await store.storeURL } }
+    func memoryCount() async throws -> Int { throw PersistenceError.unavailable }
+    func loadCanonicalCompanion() async throws -> Companion? { try await store.loadCanonicalCompanion() }
+    func saveCompanion(_ companion: Companion) async throws { try await store.saveCompanion(companion) }
+    func saveMemory(_ memory: SessionMemory) async throws -> PersistenceWriteReceipt {
+        try await store.saveMemory(memory)
+    }
+    func memory(for sessionID: UUID) async throws -> SessionMemory? { try await store.memory(for: sessionID) }
+    func recentMemories(limit: Int) async throws -> [SessionMemory] { try await store.recentMemories(limit: limit) }
+    func saveCompletedSession(_ session: CompletedSession, companion: Companion) async throws -> PersistenceWriteReceipt {
+        try await store.saveCompletedSession(session, companion: companion)
+    }
+    func completedSession(for sessionID: UUID) async throws -> CompletedSession? {
+        try await store.completedSession(for: sessionID)
+    }
+    func recentCompletedSessions(limit: Int) async throws -> [CompletedSession] {
+        try await store.recentCompletedSessions(limit: limit)
+    }
+    func resetDemoData() async throws { try await store.resetDemoData() }
 }

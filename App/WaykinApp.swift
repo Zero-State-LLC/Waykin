@@ -1892,7 +1892,7 @@ struct HomeView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
+                if OperatorDebugFeature.showsTestDiagnostics {
                     Text("Demo Mode")
                         .font(.caption)
                         .foregroundStyle(theme.textTertiary)
@@ -1908,7 +1908,7 @@ struct HomeView: View {
                 .foregroundStyle(theme.guideText)
                 .accessibilityIdentifier("waykin.memory.open")
 
-                if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
+                if OperatorDebugFeature.showsTestDiagnostics {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Location: \(String(describing: appModel.realLocationProvider.authorizationStatus))")
                             .accessibilityIdentifier("waykin.location.authorization")
@@ -1924,7 +1924,7 @@ struct HomeView: View {
                     .foregroundStyle(theme.textTertiary)
                 }
 
-                if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
+                if OperatorDebugFeature.showsTestDiagnostics {
                     VStack {
                         Text("Persistence: \(appModel.persistenceMode)")
                             .accessibilityIdentifier("waykin.persistence.mode")
@@ -2678,71 +2678,71 @@ struct PreparationView: View {
         ZStack {
             theme.background.ignoresSafeArea()
             ScrollView {
-            VStack(alignment: .leading, spacing: WKTokens.Space.lg) {
-                HStack(spacing: WKTokens.Space.sm) {
-                    WKIconView(icon: mode.icon, size: 28)
-                        .foregroundStyle(mode.accent(in: theme))
-                        .accessibilityHidden(true)
-                    Text(mode.prepHeadline)
-                        .font(WKTokens.TypeScale.title)
-                        .foregroundStyle(theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .accessibilityIdentifier("waykin.prepare.screen")
-                }
-                Text(mode.prepBody)
-                    .font(.callout)
-                    .foregroundStyle(theme.textSecondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let note = mode.protectiveFootnote {
-                    Text(note)
-                        .font(.caption)
-                        .foregroundStyle(theme.hunter)
+                VStack(alignment: .leading, spacing: WKTokens.Space.lg) {
+                    HStack(spacing: WKTokens.Space.sm) {
+                        WKIconView(icon: mode.icon, size: 28)
+                            .foregroundStyle(mode.accent(in: theme))
+                            .accessibilityHidden(true)
+                        Text(mode.prepHeadline)
+                            .font(WKTokens.TypeScale.title)
+                            .foregroundStyle(theme.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("waykin.prepare.screen")
+                    }
+                    Text(mode.prepBody)
+                        .font(.callout)
+                        .foregroundStyle(theme.textSecondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                }
+                    if let note = mode.protectiveFootnote {
+                        Text(note)
+                            .font(.caption)
+                            .foregroundStyle(theme.hunter)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
-                Spacer(minLength: WKTokens.Space.md)
+                    Spacer(minLength: WKTokens.Space.md)
 
-                // Lead vs follow is a genuine taste call — leading feels like being
-                // guided, following feels like company — so it is chosen per walk.
-                escortToggle
+                    // Lead vs follow is a genuine taste call — leading feels like being
+                    // guided, following feels like company — so it is chosen per walk.
+                    escortToggle
 
-                Text("Location measures your walk. Open AR when you choose, or stay with Lira on screen and in sound.")
-                    .font(.callout)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if appModel.realWalkState == .failed || appModel.realWalkState == .requestingPermission {
-                    Label(appModel.demoMessage, systemImage: "location.circle")
-                        .foregroundStyle(theme.textPrimary)
+                    Text("Location measures your walk. Open AR when you choose, or stay with Lira on screen and in sound.")
+                        .font(.callout)
+                        .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("waykin.prepare.locationStatus")
-                }
+                    if appModel.realWalkState == .failed || appModel.realWalkState == .requestingPermission {
+                        Label(appModel.demoMessage, systemImage: "location.circle")
+                            .foregroundStyle(theme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("waykin.prepare.locationStatus")
+                    }
 
-                Button {
-                    appModel.selectedWalkMode = mode
-                    appModel.startRealCompanionWalk()
-                } label: {
-                    WKIconLabel(title: "Begin \(mode.title)", icon: .beginSession)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(mode.accent(in: theme))
-                .disabled(!appModel.canStartWalk)
-                .accessibilityIdentifier("waykin.prepare.beginReal")
+                    Button {
+                        appModel.selectedWalkMode = mode
+                        appModel.startRealCompanionWalk()
+                    } label: {
+                        WKIconLabel(title: "Begin \(mode.title)", icon: .beginSession)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(mode.accent(in: theme))
+                    .disabled(!appModel.canStartWalk)
+                    .accessibilityIdentifier("waykin.prepare.beginReal")
 
-                Button {
-                    appModel.selectedWalkMode = mode
-                    appModel.startDemo(mode.demoScenario)
-                } label: {
-                    Text("Try a Demo Walk")
-                        .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
+                    Button {
+                        appModel.selectedWalkMode = mode
+                        appModel.startDemo(mode.demoScenario)
+                    } label: {
+                        Text("Try a Demo Walk")
+                            .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(theme.guide)
+                    .disabled(!appModel.canStartWalk)
+                    .accessibilityIdentifier("waykin.prepare.beginDemo")
                 }
-                .buttonStyle(.bordered)
-                .tint(theme.guide)
-                .disabled(!appModel.canStartWalk)
-                .accessibilityIdentifier("waykin.prepare.beginDemo")
-            }
             }
             .padding(.horizontal, WKTokens.Space.screenMarginX)
             .padding(.vertical, WKTokens.Space.lg)
@@ -2946,7 +2946,7 @@ struct SessionSummaryView: View {
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("waykin.summary.cadence")
                     }
-                    if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
+                    if OperatorDebugFeature.showsTestDiagnostics {
                         Text(appModel.walkEnding == .saved ? "WRITTEN" : "MISSING")
                             .accessibilityIdentifier("waykin.summary.memoryWrite")
                         Text(appModel.latestFieldTestReceiptURL.map {
@@ -2956,15 +2956,15 @@ struct SessionSummaryView: View {
                     }
 
                     if appModel.walkEnding == .saved {
-                    Button {
-                        appModel.path.append(AppRoute.bondUpdate(summary.id))
-                    } label: {
-                        WKIconLabel(title: "Bond update", icon: .bond)
-                            .frame(maxWidth: .infinity, minHeight: 56)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(theme.bond)
-                    .accessibilityIdentifier("waykin.summary.bondUpdate")
+                        Button {
+                            appModel.path.append(AppRoute.bondUpdate(summary.id))
+                        } label: {
+                            WKIconLabel(title: "Bond update", icon: .bond)
+                                .frame(maxWidth: .infinity, minHeight: 56)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(theme.bond)
+                        .accessibilityIdentifier("waykin.summary.bondUpdate")
                     }
 
                     Button {
@@ -3085,7 +3085,7 @@ struct MemoryHistoryView: View {
                 .font(.title)
                 .accessibilityIdentifier("waykin.memory.screen")
 
-            if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
+            if OperatorDebugFeature.showsTestDiagnostics {
                 Text(String(memoryRecords.count))
                     .accessibilityIdentifier("waykin.persistence.queryMemoryCount")
                 Text(memoryRecords.map { $0.id.uuidString }.joined(separator: ","))

@@ -1,8 +1,8 @@
 import XCTest
 
-/// Optional sim screenshot matrix for product evidence (SIMULATOR class only).
+/// Simulator evidence. XCTest retains the attachments for every run.
 ///
-/// Run only when capturing:
+/// To also export files to a local directory, run
 /// ```
 /// WAYKIN_CAPTURE_SCREENSHOTS=1 WAYKIN_SCREENSHOT_OUT_DIR=/abs/path \
 ///   xcodebuild test -scheme Waykin \
@@ -35,6 +35,8 @@ final class ScreenshotMatrixCaptureTests: XCTestCase {
         app.launchArguments = [
             "-WAYKIN_UI_TESTING", "YES",
             "-WAYKIN_RESET_STATE", "YES",
+            "-WAYKIN_PRODUCT_CAPTURE", "YES",
+            "-WAYKIN_TEST_LOCATION", "moving",
             "-WAYKIN_APPEARANCE", appearance,
         ]
         app.launch()
@@ -50,6 +52,23 @@ final class ScreenshotMatrixCaptureTests: XCTestCase {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         let url = outDir.appendingPathComponent("\(name).png")
         try shot.pngRepresentation.write(to: url)
+    }
+
+    func testCaptureSavedWalkAndReturn() throws {
+        launch(appearance: "day")
+        for id in ["waykin.home.beginWalk.real", "waykin.sessionSelect.mode.trail", "waykin.prepare.beginReal"] {
+            let button = app.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 12))
+            button.tap()
+        }
+        let end = app.buttons["waykin.session.end"]
+        XCTAssertTrue(end.waitForExistence(timeout: 8))
+        end.tap()
+        XCTAssertTrue(app.buttons["waykin.summary.bondUpdate"].waitForExistence(timeout: 10))
+        try saveShot("10_saved_walk")
+        app.buttons["waykin.summary.home"].tap()
+        XCTAssertTrue(app.staticTexts["waykin.memory.latest"].waitForExistence(timeout: 8))
+        try saveShot("11_last_walk")
     }
 
     func testCaptureDayNightWalkSurfaces() throws {

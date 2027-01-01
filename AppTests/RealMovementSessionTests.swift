@@ -270,6 +270,24 @@ final class RealMovementSessionTests: XCTestCase {
         XCTAssertEqual(model.activityEnrichment.stepVolumeAvailability, .present)
         XCTAssertGreaterThan(health.refreshCount, 0)
         XCTAssertGreaterThan(model.activePresencePresentation.energyHint, 0)
+        model.endRealSession()
+        model.returnHome()
+        model.startRealCompanionWalk()
+        model.endRealSession()
+        XCTAssertNil(model.lastSummary?.activityCadenceBand)
+    }
+
+    func testRecallUsesTheNewestEligibleRealMomentOnly() {
+        func row(_ text: String, mode: String? = SharedWalk.scenarioID, distance: Double = 3) -> SessionMemoryRecord {
+            SessionMemoryRecord(sessionID: UUID(), scenarioID: mode, text: text, completedAt: Date(), distanceMeters: distance)
+        }
+        let ignored = [row("preview", mode: "calm_day_walk"), row("empty", distance: 0), row("legacy", mode: nil)]
+        XCTAssertNil(SharedWalk.recalledMemory(in: ignored))
+        let latest = SharedWalk.memory(for: [.pursuitFades, .quietInterval])
+        XCTAssertEqual(latest, "As the presence faded, Lira moved ahead.")
+        XCTAssertEqual(SharedWalk.recalledMemory(in: ignored + [row(latest), row("older")]), latest)
+        XCTAssertEqual(SharedWalk.memory(for: [.quietInterval]), SharedWalk.memory(for: []))
+        XCTAssertNotEqual(SharedWalk.memory(for: [.companionDrawsNear]), SharedWalk.memory(for: []))
     }
 
     private func makeModel(
