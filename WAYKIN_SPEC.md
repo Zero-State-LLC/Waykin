@@ -14,6 +14,10 @@ Waykin is an AR-designed adaptive walking experience in which one persistent com
 
 The current product is a solo-developer MVP vertical slice. Complexity belongs in deterministic data and configuration, not in additional platforms or generalized systems.
 
+## Shared walks • ADR-0005
+
+iPhone leads delivery. [Shared walks](specs/002-shared-walks/spec.md) governs new completions. One accepted moving segment qualifies a real walk for one local memory and +1 Bond on commit. An empty walk or Demo leaves durable product state unchanged. Home recalls the most recent qualifying real memory. Keep AR available by choice. Movement uses the same WGS84 inverse in Swift and TypeScript with exact replay. Existing history and thresholds remain intact. See [ADR-0005](docs/decisions/ADR-0005-shared-walks.md) and the [master design](docs/design/SHARED_WALKS_MASTER_DESIGN.md).
+
 ## Approved MVP Systems
 
 1. Movement integrity and Movement Engine

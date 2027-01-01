@@ -2,6 +2,8 @@
 
 Waykin is an AR-designed solo-developer MVP vertical slice, not a platform. Movement remains gameplay authority. AR is the primary designed session surface when capability allows, while audio, 2D presence, map, and HUD are supporting presentation channels over the same semantic state.
 
+[ADR-0005](docs/decisions/ADR-0005-shared-walks.md) defines the matched WGS84 distance model, forward-only movement change and one-segment completion policy. The app projects one factual recollection from the existing event history. Only an atomic successful physical completion advances the relationship. Demo and empty walks bypass product persistence.
+
 ## Runtime Flow
 
 ```text

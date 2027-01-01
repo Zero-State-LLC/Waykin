@@ -19,8 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Zero-State-LLC/Waykin/actions/workflows/validate.yml"><img alt="Canonical validation" src="https://github.com/Zero-State-LLC/Waykin/actions/workflows/validate.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Zero-State-LLC/Waykin/actions/workflows/waykin-ci.yml"><img alt="Waykin CI" src="https://github.com/Zero-State-LLC/Waykin/actions/workflows/waykin-ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Zero-State-LLC/Waykin/actions/workflows/ci.yml"><img alt="Waykin CI" src="https://github.com/Zero-State-LLC/Waykin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Version" src="https://img.shields.io/badge/version-0.9.0-43C7B8">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white">
   <img alt="Platform iOS" src="https://img.shields.io/badge/platform-iOS-0A84FF?logo=apple&logoColor=white">
@@ -35,6 +34,10 @@
 > **Concept visual.** The hero communicates product direction and is not evidence of implemented application graphics or AR functionality. See [`docs/assets/BRAND_GUIDE.md`](docs/assets/BRAND_GUIDE.md).
 
 ---
+
+## Shared walks
+
+Start with the [master design](docs/design/SHARED_WALKS_MASTER_DESIGN.md), [implementation spec](specs/002-shared-walks/spec.md) and [review status](docs/handoff/NEXT.md). iPhone leads. A real moving segment qualifies a walk. Demo and empty walks leave the journal and Bond untouched. The SPECS 27 core shares distance rules with Swift. Device readiness remains open.
 
 ## Why Waykin?
 

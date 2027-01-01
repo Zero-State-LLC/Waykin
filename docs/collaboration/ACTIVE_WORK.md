@@ -51,6 +51,11 @@ and its regression test. No other Swift gameplay behavior is changed.
 
 ## Active
 
+### Zero State review • 2027-01-01
+
+[#30](https://github.com/Zero-State-LLC/Waykin/issues/30) · Codex / IMPLEMENT · In Progress · `work/waykin-shared-walks` · iPhone journey and shared movement. Review base `2bffdca4b22f44b5d2c893fffa3b537d11d9a704`, integrated with the existing #26 core at `6ac48794b66e57ca5e232eaf54f84bda09fd9d5b`. Issue-local coordination. Legacy board sync unverified. See the [spec](../../specs/002-shared-walks/spec.md) for scope, tests and frozen systems. The older table below is historical.
+
+
 | Work | Owner | Status | Dependency |
 |---|---|---|---|
 | **Freeze: docs re-baseline + laptop receipt** | Docs / eng | **Merged** — [#249](https://github.com/scrimshawlife-ctrl/Waykin/pull/249) (merge SHA `d8c0620`) | [CONTINUATION_PLAN.md](../design/CONTINUATION_PLAN.md) · [POST_EMBER_FOX_BASELINE_20260729T190249Z_1378307.md](../design/receipts/POST_EMBER_FOX_BASELINE_20260729T190249Z_1378307.md) |
