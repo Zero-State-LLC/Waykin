@@ -328,6 +328,23 @@ struct CanonicalARSessionView: View {
 
                 Spacer()
 
+                if runtime.capabilityState == .unsupported || runtime.capabilityState == .cameraDenied {
+                    VStack(spacing: 12) {
+                        Text(runtime.capabilityState == .cameraDenied
+                            ? "Camera access is off. Your walk can continue."
+                            : "AR is unavailable here. Your walk can continue.")
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Return to Lira on screen") { dismiss() }
+                            .buttonStyle(.borderedProminent)
+                            .tint(theme.guide)
+                            .accessibilityIdentifier("waykin.ar.returnToWalk")
+                    }
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                    .padding()
+                    Spacer()
+                }
                 // Bottom mirrored session controls (#126).
                 if onPause != nil || onResume != nil || onEnd != nil {
                     HStack(spacing: 12) {

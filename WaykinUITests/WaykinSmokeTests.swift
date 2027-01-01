@@ -4,7 +4,7 @@ import XCTest
 final class WaykinSmokeTests: XCTestCase {
     var app: XCUIApplication!
 
-    private func launch(reset: Bool) {
+    private func launch(reset: Bool, location: String? = nil) {
         app = XCUIApplication()
         var args = ["-WAYKIN_UI_TESTING", "YES"]
         if reset {
@@ -12,6 +12,7 @@ final class WaykinSmokeTests: XCTestCase {
         } else {
             args += ["-WAYKIN_RESET_STATE", "NO"]
         }
+        if let location { args += ["-WAYKIN_TEST_LOCATION", location] }
         app.launchArguments = args
         app.launch()
     }
@@ -23,9 +24,14 @@ final class WaykinSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.demo.mode").firstMatch.exists)
     }
 
-    func testBeginWalkCompletesAndCreatesMemory() {
+    func testDemoShowsStoryWithoutWritingMemory() {
         launch(reset: true)
         runBeginWalk()
+        XCTAssertTrue(app.staticTexts["waykin.summary.memory"].exists)
+        XCTAssertTrue(app.staticTexts["waykin.summary.saveStatus"].label.contains("Demo Walk"))
+        XCTAssertFalse(app.buttons["waykin.summary.bondUpdate"].exists)
+        app.buttons["waykin.summary.home"].tap()
+        XCTAssertTrue(app.staticTexts["waykin.memory.emptyInvite"].waitForExistence(timeout: 5))
     }
 
     func testPauseResumeEndWorks() {
@@ -46,6 +52,9 @@ final class WaykinSmokeTests: XCTestCase {
         app.buttons.matching(identifier: "waykin.session.pause").firstMatch.tap()
         let resume = app.buttons.matching(identifier: "waykin.session.resume").firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["waykin.session.runToEnd"].isEnabled)
+        XCTAssertFalse(app.buttons["waykin.session.nextMoment"].isEnabled)
+        XCTAssertTrue(app.buttons["waykin.session.end"].isEnabled)
         XCTAssertEqual(phrase.label, phraseBeforePause)
         XCTAssertEqual(presence.value as? String, presenceBeforePause)
         resume.tap()
@@ -56,7 +65,7 @@ final class WaykinSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.session.closing").firstMatch.exists)
     }
 
-    func testActiveSessionRequiresEndAndWritesMemoryAndReceipt() {
+    func testPreviewRequiresEndAndWritesOnlyDiagnosticReceipt() {
         launch(reset: true)
 
         let begin = app.buttons.matching(identifier: "waykin.beginWalk").firstMatch
@@ -71,7 +80,7 @@ final class WaykinSmokeTests: XCTestCase {
         end.tap()
 
         XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.summary.screen").firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts.matching(identifier: "waykin.summary.memoryWrite").firstMatch.label, "WRITTEN")
+        XCTAssertEqual(app.staticTexts.matching(identifier: "waykin.summary.memoryWrite").firstMatch.label, "MISSING")
         XCTAssertEqual(app.staticTexts.matching(identifier: "waykin.summary.receiptWrite").firstMatch.label, "WRITTEN")
     }
 
@@ -170,21 +179,33 @@ final class WaykinSmokeTests: XCTestCase {
         XCTAssertFalse(mapSemantics.contains("-122.4194"))
     }
 
+    private func beginRealWalk() {
+        for identifier in ["waykin.home.beginWalk.real", "waykin.sessionSelect.mode.trail", "waykin.prepare.beginReal"] {
+            let button = app.buttons[identifier]
+            XCTAssertTrue(button.waitForExistence(timeout: 10), identifier)
+            button.tap()
+        }
+    }
+
     func testMemoryPersistsAcrossRelaunch() {
-        launch(reset: true)
-
-        XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.persistence.mode").firstMatch.waitForExistence(timeout: 5))
-
-        runBeginWalk()
-
-        XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.summary.screen").firstMatch.waitForExistence(timeout: 10))
+        launch(reset: true, location: "moving")
+        XCTAssertTrue(app.staticTexts["waykin.persistence.mode"].waitForExistence(timeout: 8))
+        beginRealWalk()
+        let end = app.buttons["waykin.session.end"]
+        XCTAssertTrue(end.waitForExistence(timeout: 8))
+        end.tap()
+        XCTAssertTrue(app.staticTexts["waykin.summary.screen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["waykin.summary.bondUpdate"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["waykin.summary.memoryWrite"].label, "WRITTEN")
+        let remembered = app.staticTexts["waykin.summary.memory"].label
+        XCTAssertFalse(remembered.isEmpty)
 
         // Return home to reliably open Memory History from Home
         let homeBtnAfterSummary = app.buttons.matching(identifier: "waykin.summary.home").firstMatch
         if homeBtnAfterSummary.waitForExistence(timeout: 3) { homeBtnAfterSummary.tap() }
 
         // Now open Memory History from Home
-        let memLink = app.buttons["Memory History"]
+        let memLink = app.buttons["waykin.memory.open"]
         XCTAssertTrue(memLink.waitForExistence(timeout: 5))
         memLink.tap()
 
@@ -221,7 +242,12 @@ final class WaykinSmokeTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.persistence.mode").firstMatch.waitForExistence(timeout: 5))
 
-        let memoryLink = app.buttons["Memory History"]
+        XCTAssertEqual(app.staticTexts["waykin.memory.latest"].label, remembered)
+        runBeginWalk()
+        app.buttons["waykin.summary.home"].tap()
+        XCTAssertTrue(app.staticTexts["waykin.memory.latest"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["waykin.memory.latest"].label, remembered)
+        let memoryLink = app.buttons["waykin.memory.open"]
         XCTAssertTrue(memoryLink.waitForExistence(timeout: 5))
         memoryLink.tap()
 
@@ -234,7 +260,7 @@ final class WaykinSmokeTests: XCTestCase {
 
         let relaunchCount = app.staticTexts.matching(identifier: "waykin.persistence.queryMemoryCount").firstMatch
         XCTAssertTrue(relaunchCount.waitForExistence(timeout: 5))
-        XCTAssertTrue(Int(relaunchCount.label) ?? 0 >= 1)
+        XCTAssertEqual(Int(relaunchCount.label), 1)
 
         let relaunchIDs = app.staticTexts.matching(identifier: "waykin.persistence.queryMemoryIDs").firstMatch
         XCTAssertTrue(relaunchIDs.waitForExistence(timeout: 5))
@@ -255,8 +281,14 @@ final class WaykinSmokeTests: XCTestCase {
     }
 
     func testLocationDenialPreservesDemoMode() {
-        launch(reset: true)
-        XCTAssertTrue(app.buttons.matching(identifier: "waykin.beginWalk").firstMatch.waitForExistence(timeout: 5))
+        launch(reset: true, location: "denied")
+        beginRealWalk()
+        let status = app.staticTexts["waykin.prepare.locationStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("Demo Walk"))
+        app.buttons["waykin.prepare.beginDemo"].tap()
+        XCTAssertTrue(app.staticTexts["waykin.session.source"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["waykin.session.end"].isEnabled)
     }
 
     /// S4/S7-style home presence: Lira stage + Form skins + unlock line.
@@ -369,11 +401,13 @@ final class WaykinSmokeTests: XCTestCase {
         let begin = app.buttons.matching(identifier: "waykin.beginWalk").firstMatch
         XCTAssertTrue(begin.waitForExistence(timeout: 5)); begin.tap()
 
-        let runBtn = app.buttons["Run to End"]
-        if runBtn.waitForExistence(timeout: 3) { runBtn.tap() }
+        let runBtn = app.buttons["waykin.session.runToEnd"]
+        XCTAssertTrue(runBtn.waitForExistence(timeout: 5))
+        runBtn.tap()
 
         let complete = app.buttons.matching(identifier: "waykin.session.end").firstMatch
-        if complete.waitForExistence(timeout: 5) { complete.tap() }
+        XCTAssertTrue(complete.waitForExistence(timeout: 5))
+        complete.tap()
 
         XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.summary.screen").firstMatch.waitForExistence(timeout: 10))
     }

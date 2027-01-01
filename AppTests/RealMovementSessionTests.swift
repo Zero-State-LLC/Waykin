@@ -122,6 +122,9 @@ final class RealMovementSessionTests: XCTestCase {
         model.startRealCompanionWalk()
         audio.stopCalls = 0
         let startingBond = model.companion.bondLevel
+        let now = Date().addingTimeInterval(-5)
+        provider.emit(sample(at: now))
+        provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
 
         model.endRealSession()
         model.endRealSession()
@@ -135,6 +138,64 @@ final class RealMovementSessionTests: XCTestCase {
         XCTAssertEqual(try model.persistenceStore.loadCompanion()?.bondLevel, startingBond + 1)
         XCTAssertFalse(model.lastSummary?.memory.text.contains("unverified") ?? true)
         XCTAssertEqual(deliveredBatches.last, [.clearSession])
+    }
+
+    func testNoFixAnchorStationaryAndRejectedMovementLeaveNoHistory() async throws {
+        for count in 0...4 {
+            let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
+            let model = try makeModel(provider: provider)
+            let initial = model.companion.bondLevel
+            model.startRealCompanionWalk()
+            let now = Date().addingTimeInterval(-8)
+            let samples = [
+                sample(at: now),
+                sample(at: now.addingTimeInterval(1), speed: 0),
+                sample(at: now.addingTimeInterval(2), northMeters: 100, speed: 1),
+                sample(at: now.addingTimeInterval(3), northMeters: 0.3, speed: 1)
+            ]
+            for fix in samples.prefix(count) { provider.emit(fix) }
+            model.endRealSession()
+            await model.waitForPendingPersistence()
+            XCTAssertEqual(model.lastSummary?.bondDelta, 0)
+            XCTAssertEqual(model.companion.bondLevel, initial)
+            XCTAssertEqual(model.persistenceMemoryCount, 0)
+            XCTAssertEqual(try model.persistenceStore.memoryCount(), 0)
+            XCTAssertEqual(model.walkEnding, .noMovement)
+        }
+    }
+
+    func testLateProviderFailureDoesNotStopPreviewOrAdvanceRealWalk() throws {
+        let provider = FakeRealLocationProvider(status: .denied)
+        let model = try makeModel(provider: provider)
+        model.startRealCompanionWalk()
+        model.startDemo(.calmDayWalk)
+        let session = try XCTUnwrap(model.movementEngine.currentSession)
+        provider.emitSignal(.failed("stale"))
+        provider.emitAuthorization(.authorizedWhenInUse)
+        model.startRealCompanionWalk()
+        model.advanceDemo()
+        XCTAssertEqual(model.movementEngine.currentSession?.id, session.id)
+        XCTAssertEqual(model.demoController.tickIndex, 1)
+        XCTAssertEqual(provider.startCount, 0)
+    }
+
+    func testFailedCommitNeverPromotesProvisionalBond() async throws {
+        let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(provider: provider, persistence: FailingPersistenceRepository())
+        let initial = model.companion.bondLevel
+        model.startRealCompanionWalk()
+        let now = Date().addingTimeInterval(-5)
+        provider.emit(sample(at: now))
+        provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 3, speed: 1.5))
+        model.endRealSession()
+        XCTAssertEqual(model.companion.bondLevel, initial)
+        XCTAssertEqual(model.lastSummary?.bondDelta, 0)
+        await model.waitForPendingPersistence()
+        XCTAssertEqual(model.companion.bondLevel, initial)
+        XCTAssertNil(model.companion.lastSessionID)
+        XCTAssertEqual(model.lastSummary?.bondDelta, 0)
+        XCTAssertEqual(model.walkEnding, .unsaved)
+        XCTAssertEqual(try model.persistenceStore.memoryCount(), 0)
     }
 
     func testAcceptedRealWalkSamplesAdvancePathProgress() throws {
@@ -214,13 +275,15 @@ final class RealMovementSessionTests: XCTestCase {
     private func makeModel(
         provider: FakeRealLocationProvider,
         audio: RealAudioSpy? = nil,
-        health: (any HealthMetricsProviding)? = nil
+        health: (any HealthMetricsProviding)? = nil,
+        persistence: (any WaykinPersistenceServing)? = nil
     ) throws -> WaykinAppModel {
         let schema = Schema([CompanionRecord.self, SessionMemoryRecord.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: configuration)
         return WaykinAppModel(
             persistenceStore: PersistenceStore(modelContainer: container),
+            persistence: persistence,
             audioPlayer: audio ?? RealAudioSpy(),
             movementEngine: MovementEngine(
                 integrityConfiguration: MovementIntegrityConfiguration(speedWindowSize: 1)

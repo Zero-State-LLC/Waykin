@@ -80,15 +80,13 @@ jobs:
       - name: Validate repository
         run: make validate
       - name: Run native app tests
+        timeout-minutes: 17
         run: |
           set -o pipefail
           xcodebuild -scheme Waykin -project Waykin.xcodeproj -sdk iphonesimulator \
             -destination "platform=iOS Simulator,name=iPhone 17 Pro" \
             -parallel-testing-enabled NO -only-testing:WaykinTests test 2>&1 | tee "$RUNNER_TEMP/native.log" | tail -80
           grep -E 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/native.log"
-      - name: Run simulator journey
-        if: ${{ !cancelled() }}
-        run: make validate-simulator
       - name: Upload build and test logs
         if: failure()
         uses: actions/upload-artifact@v4
@@ -97,7 +95,33 @@ jobs:
           path: |
             /tmp/waykin-xcodebuild.log
             ${{ runner.temp }}/native.log
+          retention-days: 7
+
+  simulator:
+    name: iPhone simulator journeys
+    runs-on: macos-26
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Run simulator journey
+        timeout-minutes: 24
+        run: make validate-simulator
+      - name: Export simulator evidence
+        if: always()
+        run: |
+          if [[ -d "$RUNNER_TEMP/WaykinUI.xcresult" ]]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/WaykinUI.xcresult" --output-path "$RUNNER_TEMP/screens"
+          fi
+      - name: Store simulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-validation
+          path: |
             ${{ runner.temp }}/waykin-ui.log
+            ${{ runner.temp }}/screens
+            /tmp/waykin-xcodebuild.log
           retention-days: 7
 
   # Swift side: regenerate all vector families, prove they are committed and

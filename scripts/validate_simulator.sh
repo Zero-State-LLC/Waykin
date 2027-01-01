@@ -44,7 +44,11 @@ echo "APP_BUILD=PASS"
 echo ""
 echo "--- UI TEST EXECUTION ---"
 UI_LOG="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/waykin-ui.log"
-if ! xcodebuild \
+RESULT_OPTIONS=()
+if [[ -n "${RUNNER_TEMP:-}" ]]; then
+  RESULT_OPTIONS=(-resultBundlePath "$RUNNER_TEMP/WaykinUI.xcresult")
+fi
+if ! xcodebuild "${RESULT_OPTIONS[@]}" \
   -project Waykin.xcodeproj \
   -scheme Waykin \
   -sdk iphonesimulator \

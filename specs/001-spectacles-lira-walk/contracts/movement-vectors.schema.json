@@ -43,8 +43,8 @@
     },
     "steps": {
       "type": "array",
-      "minItems": 31,
-      "maxItems": 31,
+      "minItems": 45,
+      "maxItems": 45,
       "items": {
         "type": "object",
         "additionalProperties": false,

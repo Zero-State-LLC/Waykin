@@ -240,19 +240,20 @@ enum PersistenceContextOperations {
             let verify = FetchDescriptor<SessionMemoryRecord>(
                 predicate: #Predicate { $0.id == recordID }
             )
-            guard let fetched = try context.fetch(verify).first, fetched.id == session.id else {
-                throw PersistenceError.verificationFetchFailed(session.id)
-            }
-
+            // Save is the commit point. Keep post-commit verification separate
+            // so a diagnostics read cannot turn a committed walk into a retry.
+            let verified = (try? context.fetch(verify).first?.id) == recordID
             return PersistenceWriteReceipt(
                 recordID: session.id,
                 storeURL: storeURL ?? URL(fileURLWithPath: "/unknown-store"),
                 savedAt: Date(),
-                verificationFetchSucceeded: true
+                verificationFetchSucceeded: verified
             )
         } catch let error as PersistenceError {
+            context.rollback()
             throw error
         } catch {
+            context.rollback()
             throw PersistenceError.saveFailed("completedSession")
         }
     }

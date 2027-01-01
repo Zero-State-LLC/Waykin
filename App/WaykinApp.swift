@@ -164,7 +164,12 @@ final class WaykinAppModel: CanonicalARCommandSource {
 
     var companion: Companion
     var activeRecommendation: ExperienceRecommendation?
-    var lastSummary: SessionSummary?
+    private(set) var lastSummary: SessionSummary?
+    private(set) var walkEnding: WalkEnding?
+    var canStartWalk: Bool {
+        !demoController.isRunning && !isLiveSessionActive && realWalkState != .requestingPermission
+            && realWalkState != .ending && walkEnding != .saving
+    }
     var lastClosingPhrase = ""
     var demoMessage = ""
     var selectedTimeContext: String = "day"
@@ -370,10 +375,8 @@ final class WaykinAppModel: CanonicalARCommandSource {
         currentRealPauseStartedAt = nil
     }
 
-    /// Tracks in-flight repository work so tests can await durable completion (WP-DB3).
-    @ObservationIgnored private var pendingPersistenceTasks: [Task<Void, Never>] = []
-    /// FIFO tail so completed-session writes apply bond monotonicity in end order.
-    @ObservationIgnored private var persistenceChainTail: Task<Void, Never>?
+    /// Only one physical completion can be in flight. End remains idempotent.
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     init(
         persistenceStore: PersistenceStore,
@@ -400,7 +403,14 @@ final class WaykinAppModel: CanonicalARCommandSource {
         self.movementEngine = movementEngine
         self.demoController = DemoSessionController(movementEngine: movementEngine)
         self.audioPlayer = audioPlayer ?? AppAudioCuePlayer()
+        #if targetEnvironment(simulator)
+        let simulation = WalkTestLocationProvider.fromLaunchArguments()
+        self.realLocationProvider = simulation ?? realLocationProvider
+        self.fieldTestReceiptStore = simulation == nil ? fieldTestReceiptStore : nil
+        #else
         self.realLocationProvider = realLocationProvider
+        self.fieldTestReceiptStore = fieldTestReceiptStore
+        #endif
         // UI tests / default: null provider so Demo Mode never depends on HealthKit.
         if let healthMetricsProvider {
             self.healthMetricsProvider = healthMetricsProvider
@@ -420,7 +430,6 @@ final class WaykinAppModel: CanonicalARCommandSource {
         } else {
             self.glassesGlanceAdapter = GlassesGlanceAdapterFactory.make()
         }
-        self.fieldTestReceiptStore = fieldTestReceiptStore
         self.fieldTestNow = fieldTestNow
 
         var shouldReset = false
@@ -624,6 +633,9 @@ final class WaykinAppModel: CanonicalARCommandSource {
     }
 
     func startDemo(_ scenario: DemoScenarioID) {
+        guard canStartWalk else { return }
+        realWalkState = .idle
+        walkEnding = nil
         do {
             lastClosingPhrase = ""
             audioPlayer.stopAll(fadeOut: false)
@@ -663,10 +675,10 @@ final class WaykinAppModel: CanonicalARCommandSource {
     }
 
     func pauseDemo() {
-        let wasRunning = demoController.isRunning && !demoController.isPaused
+        guard demoController.isRunning, !demoController.isPaused else { return }
         demoController.pause()
         audioPlayer.pauseAll()
-        if wasRunning {
+        do {
             let now = fieldTestNow()
             activeFieldTestReceipt?.recordSessionTransition(from: .active, to: .paused, at: now)
             activeFieldTestReceipt?.recordAudioLifecycle("pause", at: now)
@@ -675,10 +687,10 @@ final class WaykinAppModel: CanonicalARCommandSource {
     }
 
     func resumeDemo() {
-        let wasPaused = demoController.isRunning && demoController.isPaused
+        guard demoController.isRunning, demoController.isPaused else { return }
         demoController.resume()
         audioPlayer.resumeAll()
-        if wasPaused {
+        do {
             let now = fieldTestNow()
             activeFieldTestReceipt?.recordSessionTransition(from: .paused, to: .active, at: now)
             activeFieldTestReceipt?.recordAudioLifecycle("resume", at: now)
@@ -690,6 +702,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
         let scenario = demoController.currentScenario
         let tickIndex = demoController.tickIndex
         demoController.advanceOneTick()
+        guard demoController.tickIndex > tickIndex else { return }
         if let scenario, tickIndex < scenario.ticks.count {
             let tick = scenario.ticks[tickIndex]
             let timestamp = movementEngine.currentSession?.routePoints.last?.timestamp ?? fieldTestNow()
@@ -766,15 +779,12 @@ final class WaykinAppModel: CanonicalARCommandSource {
     }
 
     func runDemoToEnd() {
-        guard let scenario = demoController.currentScenario else { return }
-        while demoController.tickIndex < scenario.ticks.count {
-            advanceDemo()
-        }
+        guard let scenario = demoController.currentScenario,
+              demoController.isRunning, !demoController.isPaused else { return }
+        for _ in demoController.tickIndex..<scenario.ticks.count { advanceDemo() }
     }
 
     func endDemo() {
-        // Idempotent: a second End (double-tap / AR+session End) must not finalize the
-        // in-flight field-test receipt as `.invalidState` while persistence is still pending.
         guard demoController.isRunning else { return }
         captureMapPresentationForReceipt()
         clearSessionMapPresentation()
@@ -787,13 +797,8 @@ final class WaykinAppModel: CanonicalARCommandSource {
         } ?? false
         audioPlayer.stopAll(fadeOut: true)
         activeFieldTestReceipt?.recordAudioLifecycle("stop", at: endedAt)
-        let scenarioLabel = demoController.currentScenario.map { String(describing: $0.id) }
         let (session, result, summary) = demoController.end()
-        // Detach the builder now so a later startDemo cannot overwrite it, and so a
-        // duplicate endDemo cannot steal/finalize it as invalid while persist is pending.
         let receiptBuilder = takeActiveFieldTestReceipt()
-        // Snapshot alongside the builder: the finishes below are deferred into the
-        // persistence chain, which can outlive this session's global state.
         let receiptInputs = captureFieldTestReceiptInputs()
         guard let result = result, let summary = summary else {
             if let receiptBuilder {
@@ -812,115 +817,39 @@ final class WaykinAppModel: CanonicalARCommandSource {
             return
         }
 
-        let bondBefore = companion.bondLevel
-        var updated = companion
-        updated.bondLevel += result.bondDelta
-        let surfacedMemoryText = WalkPathCopy.appendingMemorySuffix(
-            to: result.memoryText,
-            relation: pathProgress.relation
-        )
-        let surfacedSummary = summary.withWalkSurfacing(
-            path: pathProgress,
-            enrichment: activityEnrichment,
-            memoryText: surfacedMemoryText
-        )
-        let mem = SessionMemory(sessionID: surfacedSummary.sessionID, text: surfacedMemoryText)
-        let completionReason = didCompleteScenario ? "completed" : "userEnded"
-        let aggregate = CompletedSession(
-            id: mem.id,
-            sessionID: surfacedSummary.sessionID,
-            scenarioID: scenarioLabel ?? surfacedSummary.experience,
-            walkMode: selectedWalkMode.rawValue,
-            activityType: surfacedSummary.activity.rawValue,
-            experienceID: surfacedSummary.experience,
-            startedAt: session?.startedAt ?? endedAt.addingTimeInterval(-surfacedSummary.duration),
-            completedAt: endedAt,
-            activeDurationSeconds: surfacedSummary.activeTime,
-            distanceMeters: surfacedSummary.distanceMeters,
-            completionReason: completionReason,
-            bondBefore: bondBefore,
-            bondAfter: updated.bondLevel,
-            memoryText: surfacedMemoryText,
-            pathRelation: pathProgress.relation.rawValue
-        )
-        lastSummary = surfacedSummary
-        // Optimistic companion update; durable write is atomic via WP-DB4.
-        updated.memories.append(mem)
-        updated.lastSessionID = surfacedSummary.sessionID
-        companion = updated
-        demoMessage = "Session ended: \(result.outcome). Bond +\(result.bondDelta)"
-        refreshRecommendation()
-        path.append(AppRoute.summary(surfacedSummary.id))
-
-        enqueuePersistence { [weak self] in
-            guard let self else { return }
-            do {
-                let receipt = try await self.persistence.saveCompletedSession(
-                    aggregate,
-                    companion: updated
-                )
-                let count = try await self.persistence.memoryCount()
-                self.lastSavedMemoryID = receipt.recordID.uuidString
-                self.persistenceMemoryCount = count
-                if let receiptBuilder {
-                    self.finishFieldTestReceipt(
-                        receiptBuilder,
-                        session: session,
-                        outcome: didCompleteScenario ? .completed : .userEnded,
-                        endingBond: updated.bondLevel,
-                        memoryWritten: true,
-                        persistence: .succeeded,
-                        endedAt: endedAt,
-                        inputs: receiptInputs
-                    )
-                }
-            } catch {
-                self.demoMessage = "Persistence failed: \(error)"
-                self.persistenceLoadState = .failed
-                if let receiptBuilder {
-                    self.finishFieldTestReceipt(
-                        receiptBuilder,
-                        session: session,
-                        outcome: .persistenceFailed,
-                        endingBond: self.companion.bondLevel,
-                        memoryWritten: false,
-                        persistence: .failed,
-                        errorCategory: .persistence,
-                        endedAt: endedAt,
-                        inputs: receiptInputs
-                    )
-                }
-            }
+        let story = WalkPathCopy.appendingMemorySuffix(to: result.memoryText, relation: pathProgress.relation)
+        let preview = summary.withWalkSurfacing(path: pathProgress, enrichment: activityEnrichment, memoryText: story)
+        showEnding(.preview, summary: preview)
+        if let receiptBuilder {
+            finishFieldTestReceipt(
+                receiptBuilder, session: session, outcome: didCompleteScenario ? .completed : .userEnded,
+                endingBond: companion.bondLevel, memoryWritten: false, persistence: .notAttempted,
+                endedAt: endedAt, inputs: receiptInputs
+            )
         }
     }
 
-    /// Await all repository writes (tests / UI automation).
+    private func showEnding(_ ending: WalkEnding, summary: SessionSummary) {
+        walkEnding = ending
+        lastSummary = summary.withEnding(ending)
+        demoMessage = ""
+        // Back from a summary must never return to a stopped session.
+        path = NavigationPath([AppRoute.summary(summary.id)])
+    }
+
     func waitForPendingPersistence() async {
-        let tasks = pendingPersistenceTasks
-        pendingPersistenceTasks.removeAll()
-        for task in tasks {
-            await task.value
-        }
+        await pendingSave?.value
     }
 
-    /// Serializes durable writes so bondAfter from session N cannot overwrite session N+1.
-    private func enqueuePersistence(_ work: @escaping @MainActor () async -> Void) {
-        let previous = persistenceChainTail
-        let task = Task { @MainActor in
-            await previous?.value
-            await work()
-        }
-        persistenceChainTail = task
-        pendingPersistenceTasks.append(task)
-    }
     func returnHome() { path = NavigationPath() }
 
     // MARK: - Real physical walk support (COMPANION_WALK)
     func startRealCompanionWalk() {
-        guard realWalkState == .idle || realWalkState == .completed || realWalkState == .failed else {
+        guard canStartWalk else {
             demoMessage = "A walk is already in progress."
             return
         }
+        walkEnding = nil
         clearSessionMapPresentation()
         resetOperatorDiagnosticsForNewSession()
         if fieldTestReceiptStore != nil {
@@ -945,6 +874,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
             beginAuthorizedRealWalk()
         case .notDetermined:
             realWalkState = .requestingPermission
+            demoMessage = "Waiting for location permission…"
             activeFieldTestReceipt?.recordSessionTransition(from: .idle, to: .requestingPermission, at: fieldTestNow())
             activeFieldTestReceipt?.recordPermission("notDetermined", at: fieldTestNow())
             liveSignalState = .waitingForAuthorization
@@ -989,7 +919,6 @@ final class WaykinAppModel: CanonicalARCommandSource {
                 )
                 lastObservedMovementState = .idle
             }
-            realLocationProvider.startUpdatingLocation()
             realWalkState = .active
             lifecycleSuspendedRealWalk = false
             liveSignalState = .waitingForFirstFix
@@ -1011,6 +940,8 @@ final class WaykinAppModel: CanonicalARCommandSource {
             lastClosingPhrase = ""
             demoMessage = "Waiting for a reliable location fix..."
             path.append(AppRoute.activeSession(.calmDayWalk))
+            realLocationProvider.startUpdatingLocation()
+            guard realWalkState == .active else { return }
             scheduleHealthRefreshForRealWalk(periodic: true)
             Task { await self.startGlassesGlanceSession() }
         } catch {
@@ -1019,6 +950,17 @@ final class WaykinAppModel: CanonicalARCommandSource {
                 outcome: .invalidState,
                 errorCategory: .invalidState
             )
+        }
+    }
+
+    func cancelPermissionRequest() {
+        guard realWalkState == .requestingPermission else { return }
+        realWalkState = .idle
+        demoMessage = ""
+        if let builder = takeActiveFieldTestReceipt() {
+            finishFieldTestReceipt(builder, session: nil, outcome: .userEnded,
+                endingBond: companion.bondLevel, memoryWritten: false, persistence: .notAttempted,
+                endedAt: fieldTestNow(), inputs: captureFieldTestReceiptInputs())
         }
     }
 
@@ -1045,7 +987,6 @@ final class WaykinAppModel: CanonicalARCommandSource {
         guard realWalkState == .paused else { return }
         do {
             try movementEngine.resumeSession()
-            realLocationProvider.startUpdatingLocation()
             liveSignalState = .waitingForFirstFix
             audioPlayer.resumeAll()
             let now = fieldTestNow()
@@ -1054,6 +995,8 @@ final class WaykinAppModel: CanonicalARCommandSource {
             endPresentationPause(at: now)
             realWalkState = .active
             lifecycleSuspendedRealWalk = false
+            realLocationProvider.startUpdatingLocation()
+            guard realWalkState == .active else { return }
             scheduleHealthRefreshForRealWalk(periodic: true)
             publishGlassesGlance()
         } catch {
@@ -1091,21 +1034,18 @@ final class WaykinAppModel: CanonicalARCommandSource {
             return
         }
 
-        let experienceResult = realExperienceState.map {
-            CompanionWalkExperience().finish(state: $0, session: ended)
+        // Only accepted, moving, above-noise segments contribute distance.
+        let qualifies = ended.distanceMeters > 0
+        let events: [WorldEventKind]
+        if case .companionWalk(let walk) = realExperienceState?.runtimeState {
+            events = walk.eventHistory.map(\.kind)
+        } else {
+            events = []
         }
-        let physicalBondDelta = 1
-        let bondBefore = companion.bondLevel
-        let baseMemoryText = experienceResult?.memoryText
-            ?? "Lira stayed close during a quiet \(Int(ended.distanceMeters))m walk."
-        let memoryText = WalkPathCopy.appendingMemorySuffix(
-            to: baseMemoryText,
-            relation: pathProgress.relation
-        )
-        var updatedCompanion = companion
-        updatedCompanion.bondLevel += physicalBondDelta
-        updatedCompanion.lastSessionID = ended.id
-
+        let memoryText = qualifies ? SharedWalk.memory(for: events) : "Lira will be here when you’re ready."
+        let memory = SessionMemory(sessionID: ended.id, text: memoryText)
+        let receiptBuilder = takeActiveFieldTestReceipt()
+        let receiptInputs = captureFieldTestReceiptInputs()
         realWalkState = .completed
         lifecycleSuspendedRealWalk = false
         realExperienceState = nil
@@ -1121,78 +1061,70 @@ final class WaykinAppModel: CanonicalARCommandSource {
             activeTime: ended.activeTime,
             distanceMeters: ended.distanceMeters,
             averageSpeed: ended.averageSpeedMetersPerSecond,
-            outcome: "COMPLETED",
-            bondDelta: physicalBondDelta,
-            memory: SessionMemory(sessionID: ended.id, text: memoryText),
+            outcome: qualifies ? "COMPLETED" : "NO_MOVEMENT",
+            bondDelta: 0,
+            memory: memory,
             pathRelation: pathProgress.relation.rawValue,
             pathMetersAlongPath: pathProgress.metersAlongPath,
             activityCadenceBand: activityEnrichment.stepCadenceBand == .unknown
                 ? nil
                 : activityEnrichment.stepCadenceBand.rawValue
         )
-        lastSummary = summary
-        companion = updatedCompanion
-        path.append(AppRoute.summary(summary.id))
+        guard qualifies else {
+            lastClosingPhrase = ""
+            showEnding(.noMovement, summary: summary)
+            if let receiptBuilder {
+                finishFieldTestReceipt(receiptBuilder, session: ended, outcome: .userEnded,
+                    endingBond: companion.bondLevel, memoryWritten: false, persistence: .notAttempted,
+                    endedAt: endedAt, inputs: receiptInputs)
+            }
+            return
+        }
 
-        let mem = SessionMemory(sessionID: summary.sessionID, text: summary.memory.text)
+        showEnding(.saving, summary: summary)
+        var updatedCompanion = companion
+        updatedCompanion.bondLevel += 1
+        updatedCompanion.lastSessionID = ended.id
         let aggregate = CompletedSession(
-            id: mem.id,
-            sessionID: summary.sessionID,
-            scenarioID: "physical_companion_walk",
-            walkMode: selectedWalkMode.rawValue,
-            activityType: ended.activityType.rawValue,
-            experienceID: ended.experienceID,
-            startedAt: ended.startedAt,
-            completedAt: endedAt,
-            activeDurationSeconds: ended.activeTime,
-            distanceMeters: ended.distanceMeters,
-            completionReason: "userEnded",
-            bondBefore: bondBefore,
-            bondAfter: updatedCompanion.bondLevel,
-            memoryText: memoryText,
+            id: memory.id, sessionID: ended.id, scenarioID: SharedWalk.scenarioID,
+            walkMode: selectedWalkMode.rawValue, activityType: ended.activityType.rawValue,
+            experienceID: ended.experienceID, startedAt: ended.startedAt, completedAt: endedAt,
+            activeDurationSeconds: ended.activeTime, distanceMeters: ended.distanceMeters,
+            completionReason: "userEnded", bondBefore: companion.bondLevel,
+            bondAfter: updatedCompanion.bondLevel, memoryText: memoryText,
             pathRelation: pathProgress.relation.rawValue
         )
-        let receiptBuilder = takeActiveFieldTestReceipt()
-        let receiptInputs = captureFieldTestReceiptInputs()
-        enqueuePersistence { [weak self] in
-            guard let self else { return }
+        pendingSave = Task { @MainActor [updatedCompanion] in
+            let status: WalkEnding
             do {
-                let receipt = try await self.persistence.saveCompletedSession(
-                    aggregate,
-                    companion: updatedCompanion
-                )
-                let count = try await self.persistence.memoryCount()
+                guard self.persistenceStore.availability != .degraded,
+                      self.persistenceStore.availability != .failed,
+                      self.persistenceLoadState == .loaded else { throw PersistenceError.unavailable }
+                let receipt = try await self.persistence.saveCompletedSession(aggregate, companion: updatedCompanion)
+                self.companion = updatedCompanion
                 self.lastSavedMemoryID = receipt.recordID.uuidString
-                self.persistenceMemoryCount = count
-                if let receiptBuilder {
-                    self.finishFieldTestReceipt(
-                        receiptBuilder,
-                        session: ended,
-                        outcome: .userEnded,
-                        endingBond: updatedCompanion.bondLevel,
-                        memoryWritten: true,
-                        persistence: .succeeded,
-                        endedAt: endedAt,
-                        inputs: receiptInputs
-                    )
-                }
+                // A post-commit diagnostic cannot invalidate or duplicate a save.
+                self.persistenceMemoryCount = (try? await self.persistence.memoryCount())
+                    ?? (self.persistenceMemoryCount + 1)
+                self.refreshRecommendation()
+                status = .saved
             } catch {
-                self.demoMessage = "The walk ended, but its memory could not be saved."
-                self.persistenceLoadState = .failed
-                if let receiptBuilder {
-                    self.finishFieldTestReceipt(
-                        receiptBuilder,
-                        session: ended,
-                        outcome: .persistenceFailed,
-                        endingBond: self.companion.bondLevel,
-                        memoryWritten: false,
-                        persistence: .failed,
-                        errorCategory: .persistence,
-                        endedAt: endedAt,
-                        inputs: receiptInputs
-                    )
-                }
+                status = .unsaved
+                self.demoMessage = status.message
             }
+            self.walkEnding = status
+            self.lastSummary = summary.withEnding(status)
+            if let receiptBuilder {
+                self.finishFieldTestReceipt(
+                    receiptBuilder, session: ended,
+                    outcome: status == .saved ? .userEnded : .persistenceFailed,
+                    endingBond: self.companion.bondLevel, memoryWritten: status == .saved,
+                    persistence: status == .saved ? .succeeded : .failed,
+                    errorCategory: status == .saved ? nil : .persistence,
+                    endedAt: endedAt, inputs: receiptInputs
+                )
+            }
+            self.pendingSave = nil
         }
     }
 
@@ -1377,7 +1309,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
         }
 
         realLocationProvider.onAuthorizationChange = { [weak self] status in
-            guard let self else { return }
+            guard let self, self.realWalkState == .requestingPermission || self.isLiveSessionActive else { return }
             self.activeFieldTestReceipt?.recordPermission(String(describing: status), at: self.fieldTestNow())
             switch status {
             case .authorizedWhenInUse, .authorizedAlways:
@@ -1404,7 +1336,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
         }
 
         realLocationProvider.onSignalStateChange = { [weak self] state in
-            guard let self else { return }
+            guard let self, self.realWalkState == .requestingPermission || self.isLiveSessionActive else { return }
             self.liveSignalState = state
             switch state {
             case .failed:
@@ -1440,8 +1372,11 @@ final class WaykinAppModel: CanonicalARCommandSource {
             let now = fieldTestNow()
             activeFieldTestReceipt?.recordSessionTransition(from: .active, to: .paused, at: now)
             activeFieldTestReceipt?.recordAudioLifecycle("pause", at: now)
+            beginPresentationPause(at: now)
+            cancelHealthRefresh()
             realWalkState = .paused
             lifecycleSuspendedRealWalk = true
+            publishGlassesGlance()
         } catch {
             failRealWalk(
                 message: "The real walk was stopped safely after an interruption.",
@@ -1469,6 +1404,8 @@ final class WaykinAppModel: CanonicalARCommandSource {
         emitARWorldCommands(arCommandMapper.clear())
         let endedAt = fieldTestNow()
         let priorState = realWalkState
+        realWalkState = .failed
+        endGlassesGlanceSession()
         cancelHealthRefresh()
         realLocationProvider.stopUpdatingLocation()
         audioPlayer.stopAll(fadeOut: false)
@@ -1487,8 +1424,10 @@ final class WaykinAppModel: CanonicalARCommandSource {
             endPresentationPause(at: endedAt)
         }
         resetPresentationElapsedClock()
-        realWalkState = .failed
         demoMessage = message
+        if priorState == .active || priorState == .paused || priorState == .ending {
+            returnHome()
+        }
         if let receiptBuilder = takeActiveFieldTestReceipt() {
             finishFieldTestReceipt(
                 receiptBuilder,
@@ -1671,7 +1610,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
     // MARK: - Glasses glance (#115)
 
     private func startGlassesGlanceSession() async {
-        guard glassesGlanceAdapter.isEnabled else { return }
+        guard glassesGlanceAdapter.isEnabled, demoController.isRunning || isLiveSessionActive else { return }
         await glassesGlanceAdapter.startSession()
         publishGlassesGlance()
     }
@@ -1866,6 +1805,50 @@ struct HomeView: View {
                 .accessibilityLabel("Companion \(appModel.companion.name), Bond \(appModel.companion.bondLevel)")
                 .accessibilityIdentifier("waykin.home.bondRow")
 
+                lastWalk
+
+                if !appModel.demoMessage.isEmpty {
+                    Text(appModel.demoMessage)
+                        .font(.callout)
+                        .foregroundStyle(theme.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("waykin.status")
+                }
+
+                // #126: product priority — real walk is primary CTA; demo is secondary.
+                // Primary CTA → Session Selection (Stage 6); still product-primary for real walk.
+                Button {
+                    if realWalkButtonDisabled {
+                        return
+                    }
+                    appModel.path.append(AppRoute.sessionSelect)
+                } label: {
+                    WKIconLabel(title: realWalkButtonTitle, icon: .beginSession)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(theme.guide)
+                .disabled(realWalkButtonDisabled)
+                .opacity(realWalkButtonDisabled ? theme.disabledOpacity : 1)
+                .accessibilityLabel(realWalkButtonTitle)
+                .accessibilityIdentifier("waykin.home.beginWalk.real")
+
+                Button {
+                    appModel.selectedWalkMode = .trail
+                    appModel.startDemo(.calmDayWalk)
+                } label: {
+                    WKIconLabel(title: "Demo Walk", icon: .beginSession)
+                        .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
+                }
+                .buttonStyle(.bordered)
+                .tint(theme.guide)
+                .accessibilityLabel("Demo Walk")
+                .disabled(!appModel.canStartWalk)
+                .accessibilityHint("Try a simulated walk without changing Bond or memories.")
+                .accessibilityIdentifier("waykin.beginWalk")
+
+
                 // Cosmetic skin picker — inline under bond (no full surface card)
                 VStack(alignment: .leading, spacing: WKTokens.Space.xs) {
                     HStack(spacing: 8) {
@@ -1909,69 +1892,6 @@ struct HomeView: View {
                         .accessibilityIdentifier("waykin.home.skin.line")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let lastMemory = memoryRecords.first {
-                    Text(lastMemory.text)
-                        .font(.callout)
-                        .foregroundStyle(theme.textSecondary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("waykin.memory.latest")
-                } else {
-                    // Empty history: soft invite + Begin CTA nearby
-                    HStack(alignment: .top, spacing: WKTokens.Space.sm) {
-                        WKIconView(icon: .history, size: 22)
-                            .foregroundStyle(theme.textTertiary)
-                        Text("Walk with Lira to write your first memory.")
-                            .font(.callout)
-                            .foregroundStyle(theme.textTertiary)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("waykin.memory.emptyInvite")
-                }
-
-                if !appModel.demoMessage.isEmpty {
-                    Text(appModel.demoMessage)
-                        .font(.callout)
-                        .foregroundStyle(theme.textSecondary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("waykin.status")
-                }
-
-                // #126: product priority — real walk is primary CTA; demo is secondary.
-                // Primary CTA → Session Selection (Stage 6); still product-primary for real walk.
-                Button {
-                    if realWalkButtonDisabled {
-                        return
-                    }
-                    appModel.path.append(AppRoute.sessionSelect)
-                } label: {
-                    WKIconLabel(title: realWalkButtonTitle, icon: .beginSession)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(theme.guide)
-                .disabled(realWalkButtonDisabled)
-                .opacity(realWalkButtonDisabled ? theme.disabledOpacity : 1)
-                .accessibilityLabel(realWalkButtonTitle)
-                .accessibilityIdentifier("waykin.real.open")
-                .accessibilityIdentifier("waykin.real.activity.walk")
-                .accessibilityIdentifier("waykin.real.experience.companionWalk")
-                .accessibilityIdentifier("waykin.home.beginWalk.real")
-
-                Button {
-                    appModel.selectedWalkMode = .trail
-                    appModel.startDemo(.calmDayWalk)
-                } label: {
-                    WKIconLabel(title: "Demo Walk", icon: .beginSession)
-                        .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
-                }
-                .buttonStyle(.bordered)
-                .tint(theme.guide)
-                .accessibilityLabel("Demo Walk")
-                .accessibilityIdentifier("waykin.beginWalk")
 
                 if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
                     Text("Demo Mode")
@@ -2046,6 +1966,30 @@ struct HomeView: View {
         }
     }
 
+    @ViewBuilder private var lastWalk: some View {
+        if let memory = SharedWalk.recalledMemory(in: memoryRecords) {
+            VStack(alignment: .leading, spacing: WKTokens.Space.xs) {
+                Label("Last walk together", systemImage: "leaf")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.guideText)
+                Text(memory)
+                    .font(.body)
+                    .foregroundStyle(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("waykin.memory.latest")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(WKTokens.Space.md)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
+        } else {
+            Text("Take a walk with Lira. Even a short one leaves a memory.")
+                .font(.callout)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("waykin.memory.emptyInvite")
+        }
+    }
+
     /// Inline real-walk CTA feedback (#126) — state lives on the button, not a missed status line.
     private var realWalkButtonTitle: String {
         switch appModel.realWalkState {
@@ -2062,14 +2006,7 @@ struct HomeView: View {
         }
     }
 
-    private var realWalkButtonDisabled: Bool {
-        switch appModel.realWalkState {
-        case .requestingPermission, .active, .paused, .ending:
-            return true
-        case .idle, .completed, .failed:
-            return false
-        }
-    }
+    private var realWalkButtonDisabled: Bool { !appModel.canStartWalk }
 }
 
 struct SettingsView: View {
@@ -2369,6 +2306,12 @@ struct ActiveSessionView: View {
 
             ScrollView {
                 VStack(spacing: CompanionPresenceStyle.sectionSpacing) {
+                    if appModel.demoController.isRunning {
+                        Text("Demo Walk · Simulated movement")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.guideText)
+                            .accessibilityIdentifier("waykin.session.source")
+                    }
                     // Single state channel: chip only (no duplicate giant label)
                     HStack {
                         WKStateChip(state: chrome)
@@ -2437,15 +2380,18 @@ struct ActiveSessionView: View {
                     }
                     .frame(maxWidth: .infinity)
 
-                    if !appModel.isLiveSessionActive {
-                        Button { appModel.runDemoToEnd() } label: {
-                            Text("Run to End")
-                                .frame(minWidth: WKTokens.Space.minTouch, minHeight: WKTokens.Space.minTouch)
+                    if appModel.demoController.isRunning {
+                        HStack(spacing: WKTokens.Space.md) {
+                            Button("Next moment") { appModel.advanceDemo() }
+                                .accessibilityIdentifier("waykin.session.nextMoment")
+                            Button("Run to End") { appModel.runDemoToEnd() }
+                                .accessibilityIdentifier("waykin.session.runToEnd")
                         }
-                        .font(.caption)
-                        .foregroundStyle(theme.textSecondary)
+                        .buttonStyle(.bordered)
+                        .tint(theme.guideText)
+                        .disabled(appModel.demoController.isPaused ||
+                            appModel.demoController.tickIndex >= (appModel.demoController.currentScenario?.ticks.count ?? 0))
                         .accessibilitySortPriority(1)
-                        .accessibilityIdentifier("waykin.session.runToEnd")
                     } else {
                         let signal = GPSSignalPresentation(state: appModel.liveSignalState)
                         SessionStatusChip(
@@ -2477,6 +2423,12 @@ struct ActiveSessionView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(appModel.demoController.isRunning || appModel.isLiveSessionActive)
+        .onChange(of: appModel.realWalkState) { _, state in
+            if state == .failed {
+                showsARCompanion = false
+                showsFullMap = false
+            }
+        }
         // #126: full-screen cover, not swipe-dismissible sheet over Pause/End.
         .fullScreenCover(isPresented: $showsARCompanion) {
             CanonicalARSessionView(
@@ -2558,7 +2510,7 @@ struct SessionSelectionView: View {
                         .foregroundStyle(theme.textPrimary)
                         .accessibilityIdentifier("waykin.sessionSelect.screen")
 
-                    Text("One companion walk. Trail is the path; other labels only change how presence feels.")
+                    Text("Choose how you’d like Lira to walk with you. Every path builds the same Bond.")
                         .font(.callout)
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2566,7 +2518,7 @@ struct SessionSelectionView: View {
                     // Featured: Trail (asymmetric — not three equal tiles)
                     modeButton(mode: .trail, prominence: .featured)
 
-                    Text("Other framings")
+                    Text("More ways to walk")
                         .font(WKTokens.TypeScale.caption)
                         .foregroundStyle(theme.textTertiary)
                         .padding(.top, WKTokens.Space.xs)
@@ -2723,6 +2675,7 @@ struct PreparationView: View {
     var body: some View {
         ZStack {
             theme.background.ignoresSafeArea()
+            ScrollView {
             VStack(alignment: .leading, spacing: WKTokens.Space.lg) {
                 HStack(spacing: WKTokens.Space.sm) {
                     WKIconView(icon: mode.icon, size: 28)
@@ -2753,6 +2706,17 @@ struct PreparationView: View {
                 // guided, following feels like company — so it is chosen per walk.
                 escortToggle
 
+                Text("Location measures your walk. Open AR when you choose, or stay with Lira on screen and in sound.")
+                    .font(.callout)
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if appModel.realWalkState == .failed || appModel.realWalkState == .requestingPermission {
+                    Label(appModel.demoMessage, systemImage: "location.circle")
+                        .foregroundStyle(theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("waykin.prepare.locationStatus")
+                }
+
                 Button {
                     appModel.selectedWalkMode = mode
                     appModel.startRealCompanionWalk()
@@ -2762,22 +2726,26 @@ struct PreparationView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(mode.accent(in: theme))
+                .disabled(!appModel.canStartWalk)
                 .accessibilityIdentifier("waykin.prepare.beginReal")
 
                 Button {
                     appModel.selectedWalkMode = mode
                     appModel.startDemo(mode.demoScenario)
                 } label: {
-                    Text("Demo this mode")
+                    Text("Try a Demo Walk")
                         .frame(maxWidth: .infinity, minHeight: WKTokens.Space.minTouch)
                 }
                 .buttonStyle(.bordered)
                 .tint(theme.guide)
+                .disabled(!appModel.canStartWalk)
                 .accessibilityIdentifier("waykin.prepare.beginDemo")
+            }
             }
             .padding(.horizontal, WKTokens.Space.screenMarginX)
             .padding(.vertical, WKTokens.Space.lg)
         }
+        .onDisappear { appModel.cancelPermissionRequest() }
         .navigationTitle(mode.title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -2849,7 +2817,7 @@ struct BondUpdateView: View {
                     .accessibilityIdentifier("waykin.bondUpdate.headline")
                 HStack(spacing: WKTokens.Space.md) {
                     WKBondOrbitalRing(bondLevel: appModel.companion.bondLevel, size: 88)
-                    Text("Relationship first — not a scoreboard.")
+                    Text("Every walk together adds one point to your Bond.")
                         .font(.callout)
                         .foregroundStyle(theme.textSecondary)
                         .multilineTextAlignment(.leading)
@@ -2893,7 +2861,7 @@ struct SessionSummaryView: View {
             theme.backgroundWarm.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: WKTokens.Space.lg) {
-                    Text("Session Summary")
+                    Text(appModel.walkEnding == .preview ? "Demo Walk" : "Your walk with Lira")
                         .font(WKTokens.TypeScale.title)
                         .foregroundStyle(theme.textPrimary)
                         .accessibilityIdentifier("waykin.summary.screen")
@@ -2913,34 +2881,40 @@ struct SessionSummaryView: View {
                         .liraSkin(appModel.selectedLiraSkin)
                         .accessibilityIdentifier("waykin.summary.lira")
 
-                    HStack(spacing: WKTokens.Space.md) {
-                        WKBondOrbitalRing(bondLevel: appModel.companion.bondLevel, size: 64)
-                        VStack(alignment: .leading, spacing: 4) {
+                    Text(summary.memory.text)
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(theme.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("waykin.summary.memory")
+
+                    if let ending = appModel.walkEnding {
+                        Text(ending.message)
+                            .font(.callout)
+                            .foregroundStyle(theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("waykin.summary.saveStatus")
+                    }
+                    if appModel.walkEnding == .saved {
+                        HStack(spacing: WKTokens.Space.md) {
+                            WKBondOrbitalRing(bondLevel: appModel.companion.bondLevel, size: 52)
                             Text(bondDeltaText)
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(theme.bondText)
-                            Text("Relationship first")
-                                .font(.caption)
-                                .foregroundStyle(theme.textTertiary)
                         }
-                        Spacer(minLength: 0)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Bond change")
+                        .accessibilityValue(bondDeltaText)
+                        .accessibilityIdentifier("waykin.summary.bondDelta")
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Bond change")
-                    .accessibilityValue(bondDeltaText)
-                    .accessibilityIdentifier("waykin.summary.bondDelta")
-
-                    if !appModel.lastClosingPhrase.isEmpty {
+                    if !appModel.lastClosingPhrase.isEmpty && appModel.walkEnding != .unsaved {
                         Text(appModel.lastClosingPhrase)
-                            .font(.headline)
+                            .font(.callout)
                             .foregroundStyle(theme.bondText)
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("waykin.session.closing")
                     }
-                    Text(summary.memory.text)
-                        .foregroundStyle(theme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("waykin.summary.memory")
 
                     HStack(spacing: 24) {
                         summaryMetric(
@@ -2971,7 +2945,7 @@ struct SessionSummaryView: View {
                             .accessibilityIdentifier("waykin.summary.cadence")
                     }
                     if ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") {
-                        Text(appModel.persistenceMemoryCount > 0 ? "WRITTEN" : "MISSING")
+                        Text(appModel.walkEnding == .saved ? "WRITTEN" : "MISSING")
                             .accessibilityIdentifier("waykin.summary.memoryWrite")
                         Text(appModel.latestFieldTestReceiptURL.map {
                             FileManager.default.fileExists(atPath: $0.path) ? "WRITTEN" : "MISSING"
@@ -2979,6 +2953,7 @@ struct SessionSummaryView: View {
                         .accessibilityIdentifier("waykin.summary.receiptWrite")
                     }
 
+                    if appModel.walkEnding == .saved {
                     Button {
                         appModel.path.append(AppRoute.bondUpdate(summary.id))
                     } label: {
@@ -2988,6 +2963,7 @@ struct SessionSummaryView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(theme.bond)
                     .accessibilityIdentifier("waykin.summary.bondUpdate")
+                    }
 
                     Button {
                         appModel.path.append(AppRoute.sanctuary)
@@ -3007,9 +2983,7 @@ struct SessionSummaryView: View {
                 .padding(WKTokens.Space.screenMarginX)
             }
         }
-        .onAppear {
-            // Bond milestone theme when this session grew the bond — clean audio
-            // session here (after end-of-walk teardown), guarded once per summary.
+        .onChange(of: summary.bondDelta, initial: true) { _, _ in
             appModel.playBondMilestone(for: summary)
         }
     }
@@ -3080,7 +3054,10 @@ struct MemoryRowView: View {
                 .accessibilityIdentifier("waykin.memory.text.\(record.id.uuidString)")
 
             if let scenario = record.scenarioID {
-                Text(scenario)
+                Text(scenario == SharedWalk.scenarioID ? "Walk with Lira" : "Earlier session")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(record.createdAt, style: .date)
                     .font(.caption)
             }
         }
