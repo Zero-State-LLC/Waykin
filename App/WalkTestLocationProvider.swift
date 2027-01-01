@@ -4,7 +4,8 @@ import WaykinCore
 
 /// The UI test traverses the app's real processing and SwiftData boundaries.
 /// This input exists only in the simulator and never writes a field receipt.
-final class WalkTestLocationProvider: RealLocationProviding {
+final class WalkTestLocationProvider: RealLocationProviding, ClockProviding {
+    private(set) var now = Date()
     var onLocationSample: ((LocationSample) -> Void)?
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
     var onSignalStateChange: ((LiveLocationSignalState) -> Void)?
@@ -31,10 +32,10 @@ final class WalkTestLocationProvider: RealLocationProviding {
     func stopUpdatingLocation() {}
 
     func startUpdatingLocation() {
-        let now = Date()
         for index in 0...2 {
+            now.addTimeInterval(2)
             onLocationSample?(LocationSample(
-                timestamp: now.addingTimeInterval(Double(index - 2) * 2),
+                timestamp: now,
                 latitude: 0, longitude: Double(index) * 0.00002,
                 horizontalAccuracy: 5, reportedSpeedMetersPerSecond: 1.1
             ))

@@ -291,6 +291,9 @@ final class WaykinAppModel: CanonicalARCommandSource {
     @ObservationIgnored private var arWorldCommandHandler: (([ARWorldCommand]) -> Void)?
     @ObservationIgnored private var arWorldCommandHandlerOwner: UUID?
     private var lifecycleSuspendedRealWalk = false
+    private var sceneIsActive = true
+    private var audioInterrupted = false
+    private var acceptsFixesFrom: Date?
     /// Cancels in-flight / periodic HealthKit refresh when walk pauses or ends (#104).
     @ObservationIgnored private var healthRefreshGeneration: UInt64 = 0
     @ObservationIgnored private var healthRefreshTask: Task<Void, Never>?
@@ -400,14 +403,16 @@ final class WaykinAppModel: CanonicalARCommandSource {
                 availability: persistenceStore.availability
             )
         }
-        self.movementEngine = movementEngine
-        self.demoController = DemoSessionController(movementEngine: movementEngine)
         self.audioPlayer = audioPlayer ?? AppAudioCuePlayer()
         #if targetEnvironment(simulator)
         let simulation = WalkTestLocationProvider.fromLaunchArguments()
+        let engine = simulation.map { MovementEngine(clock: $0) } ?? movementEngine
+        self.fieldTestNow = { simulation?.now ?? fieldTestNow() }
         self.realLocationProvider = simulation ?? realLocationProvider
         self.fieldTestReceiptStore = simulation == nil ? fieldTestReceiptStore : nil
         #else
+        let engine = movementEngine
+        self.fieldTestNow = fieldTestNow
         self.realLocationProvider = realLocationProvider
         self.fieldTestReceiptStore = fieldTestReceiptStore
         #endif
@@ -430,7 +435,8 @@ final class WaykinAppModel: CanonicalARCommandSource {
         } else {
             self.glassesGlanceAdapter = GlassesGlanceAdapterFactory.make()
         }
-        self.fieldTestNow = fieldTestNow
+        self.movementEngine = engine
+        self.demoController = DemoSessionController(movementEngine: engine)
 
         var shouldReset = false
         let args = ProcessInfo.processInfo.arguments
@@ -678,11 +684,9 @@ final class WaykinAppModel: CanonicalARCommandSource {
         guard demoController.isRunning, !demoController.isPaused else { return }
         demoController.pause()
         audioPlayer.pauseAll()
-        do {
-            let now = fieldTestNow()
-            activeFieldTestReceipt?.recordSessionTransition(from: .active, to: .paused, at: now)
-            activeFieldTestReceipt?.recordAudioLifecycle("pause", at: now)
-        }
+        let now = fieldTestNow()
+        activeFieldTestReceipt?.recordSessionTransition(from: .active, to: .paused, at: now)
+        activeFieldTestReceipt?.recordAudioLifecycle("pause", at: now)
         publishGlassesGlance()
     }
 
@@ -690,11 +694,9 @@ final class WaykinAppModel: CanonicalARCommandSource {
         guard demoController.isRunning, demoController.isPaused else { return }
         demoController.resume()
         audioPlayer.resumeAll()
-        do {
-            let now = fieldTestNow()
-            activeFieldTestReceipt?.recordSessionTransition(from: .paused, to: .active, at: now)
-            activeFieldTestReceipt?.recordAudioLifecycle("resume", at: now)
-        }
+        let now = fieldTestNow()
+        activeFieldTestReceipt?.recordSessionTransition(from: .paused, to: .active, at: now)
+        activeFieldTestReceipt?.recordAudioLifecycle("resume", at: now)
         publishGlassesGlance()
     }
 
@@ -779,8 +781,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
     }
 
     func runDemoToEnd() {
-        guard let scenario = demoController.currentScenario,
-              demoController.isRunning, !demoController.isPaused else { return }
+        guard demoController.canAdvance, let scenario = demoController.currentScenario else { return }
         for _ in demoController.tickIndex..<scenario.ticks.count { advanceDemo() }
     }
 
@@ -852,6 +853,11 @@ final class WaykinAppModel: CanonicalARCommandSource {
         walkEnding = nil
         clearSessionMapPresentation()
         resetOperatorDiagnosticsForNewSession()
+        activityEnrichment = .empty
+        pathProgressEngine.reset(isDemo: false)
+        pathProgress = pathProgressEngine.snapshot
+        liveAcceptedCount = 0
+        liveRejectedCount = 0
         if fieldTestReceiptStore != nil {
             activeFieldTestReceipt = FieldTestReceiptBuilder(
                 sessionID: UUID(),
@@ -902,8 +908,6 @@ final class WaykinAppModel: CanonicalARCommandSource {
         guard realWalkState != .active && realWalkState != .paused else { return }
         do {
             audioPlayer.stopAll(fadeOut: false)
-            pathProgressEngine.reset(isDemo: false)
-            pathProgress = pathProgressEngine.snapshot
             lastPathRelationForAudio = pathProgress.relation
             lastPathAudioElapsed = nil
             lastARPresentationForAudio = nil
@@ -922,10 +926,9 @@ final class WaykinAppModel: CanonicalARCommandSource {
             realWalkState = .active
             lifecycleSuspendedRealWalk = false
             liveSignalState = .waitingForFirstFix
-            liveAcceptedCount = 0
-            liveRejectedCount = 0
             resetPresentationElapsedClock()
             presentationSessionStartedAt = fieldTestNow()
+            acceptsFixesFrom = presentationSessionStartedAt
             // Context must exist before async Health enrichment can apply energy (#104 race).
             let context = ExperienceContext(
                 timeOfDay: selectedTimeContext,
@@ -940,6 +943,10 @@ final class WaykinAppModel: CanonicalARCommandSource {
             lastClosingPhrase = ""
             demoMessage = "Waiting for a reliable location fix..."
             path.append(AppRoute.activeSession(.calmDayWalk))
+            guard sceneIsActive && !audioInterrupted else {
+                pauseRealSession(automatic: true)
+                return
+            }
             realLocationProvider.startUpdatingLocation()
             guard realWalkState == .active else { return }
             scheduleHealthRefreshForRealWalk(periodic: true)
@@ -964,18 +971,19 @@ final class WaykinAppModel: CanonicalARCommandSource {
         }
     }
 
-    func pauseRealSession() {
+    func pauseRealSession(automatic: Bool = false) {
         guard realWalkState == .active else { return }
         do {
             try movementEngine.pauseSession()
+            acceptsFixesFrom = nil
+            realWalkState = .paused
+            lifecycleSuspendedRealWalk = automatic
             realLocationProvider.stopUpdatingLocation()
             audioPlayer.pauseAll()
             let now = fieldTestNow()
             activeFieldTestReceipt?.recordSessionTransition(from: .active, to: .paused, at: now)
             activeFieldTestReceipt?.recordAudioLifecycle("pause", at: now)
             beginPresentationPause(at: now)
-            realWalkState = .paused
-            lifecycleSuspendedRealWalk = false
             cancelHealthRefresh()
             publishGlassesGlance()
         } catch {
@@ -984,7 +992,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
     }
 
     func resumeRealSession() {
-        guard realWalkState == .paused else { return }
+        guard realWalkState == .paused, sceneIsActive, !audioInterrupted else { return }
         do {
             try movementEngine.resumeSession()
             liveSignalState = .waitingForFirstFix
@@ -993,6 +1001,7 @@ final class WaykinAppModel: CanonicalARCommandSource {
             activeFieldTestReceipt?.recordSessionTransition(from: .paused, to: .active, at: now)
             activeFieldTestReceipt?.recordAudioLifecycle("resume", at: now)
             endPresentationPause(at: now)
+            acceptsFixesFrom = now
             realWalkState = .active
             lifecycleSuspendedRealWalk = false
             realLocationProvider.startUpdatingLocation()
@@ -1130,25 +1139,28 @@ final class WaykinAppModel: CanonicalARCommandSource {
 
     func handleScenePhase(_ phase: ScenePhase) {
         activeFieldTestReceipt?.recordLifecycle(String(describing: phase), at: fieldTestNow())
-        switch phase {
-        case .active:
-            if lifecycleSuspendedRealWalk && realWalkState == .paused {
-                resumeRealSession()
-            } else if shouldResumeAudio {
-                audioPlayer.resumeAll()
-            }
-        case .inactive, .background:
-            let wasActiveRealWalk = realWalkState == .active
-            suspendRealWalkForLifecycle()
-            if !wasActiveRealWalk {
-                audioPlayer.pauseAll()
-            }
-        @unknown default:
-            let wasActiveRealWalk = realWalkState == .active
-            suspendRealWalkForLifecycle()
-            if !wasActiveRealWalk {
-                audioPlayer.pauseAll()
-            }
+        sceneIsActive = phase == .active
+        if sceneIsActive {
+            resumeAfterInterruptionIfPossible()
+        } else {
+            suspendForInterruption()
+        }
+    }
+
+    private func suspendForInterruption() {
+        if realWalkState == .active {
+            pauseRealSession(automatic: true)
+        } else if realWalkState != .paused {
+            audioPlayer.pauseAll()
+        }
+    }
+
+    private func resumeAfterInterruptionIfPossible() {
+        guard sceneIsActive, !audioInterrupted else { return }
+        if lifecycleSuspendedRealWalk && realWalkState == .paused {
+            resumeRealSession()
+        } else if shouldResumeAudio {
+            audioPlayer.resumeAll()
         }
     }
 
@@ -1161,16 +1173,24 @@ final class WaykinAppModel: CanonicalARCommandSource {
         switch type {
         case .began:
             activeFieldTestReceipt?.recordInterruption("audioInterruptionBegan", at: fieldTestNow())
-            activeFieldTestReceipt?.recordAudioLifecycle("pause", at: fieldTestNow())
-            audioPlayer.pauseAll()
+            audioInterrupted = true
+            if !isLiveSessionActive {
+                activeFieldTestReceipt?.recordAudioLifecycle("pause", at: fieldTestNow())
+            }
+            suspendForInterruption()
         case .ended:
+            audioInterrupted = false
             activeFieldTestReceipt?.recordInterruption("audioInterruptionEnded", at: fieldTestNow())
             let rawOptions = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
             let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
-            if options.contains(.shouldResume), shouldResumeAudio {
-                activeFieldTestReceipt?.recordAudioLifecycle("resume", at: fieldTestNow())
-                audioPlayer.resumeAll()
+            guard options.contains(.shouldResume) else {
+                lifecycleSuspendedRealWalk = false
+                return
             }
+            if sceneIsActive && shouldResumeAudio {
+                activeFieldTestReceipt?.recordAudioLifecycle("resume", at: fieldTestNow())
+            }
+            resumeAfterInterruptionIfPossible()
         @unknown default:
             audioPlayer.pauseAll()
         }
@@ -1178,13 +1198,15 @@ final class WaykinAppModel: CanonicalARCommandSource {
 
     private var shouldResumeAudio: Bool {
         let demoIsMoving = demoController.isRunning && !demoController.isPaused
-        let realIsMoving = isLiveSessionActive && movementEngine.currentSession?.movementState == .moving
+        let realIsMoving = realWalkState == .active && movementEngine.currentSession?.movementState == .moving
         return demoIsMoving || realIsMoving
     }
 
     private func configureRealLocationCallbacks() {
         realLocationProvider.onLocationSample = { [weak self] sample in
-            guard let self, self.realWalkState == .active else { return }
+            // Core Location can deliver a cached batch just after start or resume.
+            guard let self, self.realWalkState == .active,
+                  let boundary = self.acceptsFixesFrom, sample.timestamp >= boundary else { return }
             let result = self.movementEngine.ingestRealLocationSample(sample)
             self.activeFieldTestReceipt?.recordMovement(result.diagnostic)
             self.liveAcceptedCount = self.movementEngine.acceptedSampleCount
@@ -1360,29 +1382,6 @@ final class WaykinAppModel: CanonicalARCommandSource {
             case .waitingForAuthorization, .waitingForFirstFix, .active:
                 break
             }
-        }
-    }
-
-    private func suspendRealWalkForLifecycle() {
-        guard realWalkState == .active else { return }
-        do {
-            try movementEngine.pauseSession()
-            realLocationProvider.stopUpdatingLocation()
-            audioPlayer.pauseAll()
-            let now = fieldTestNow()
-            activeFieldTestReceipt?.recordSessionTransition(from: .active, to: .paused, at: now)
-            activeFieldTestReceipt?.recordAudioLifecycle("pause", at: now)
-            beginPresentationPause(at: now)
-            cancelHealthRefresh()
-            realWalkState = .paused
-            lifecycleSuspendedRealWalk = true
-            publishGlassesGlance()
-        } catch {
-            failRealWalk(
-                message: "The real walk was stopped safely after an interruption.",
-                outcome: .interrupted,
-                errorCategory: .invalidState
-            )
         }
     }
 
@@ -2381,7 +2380,9 @@ struct ActiveSessionView: View {
                     .frame(maxWidth: .infinity)
 
                     if appModel.demoController.isRunning {
-                        HStack(spacing: WKTokens.Space.md) {
+                        AnyLayout(dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: WKTokens.Space.md))
+                            : AnyLayout(HStackLayout(spacing: WKTokens.Space.md))) {
                             Button("Next moment") { appModel.advanceDemo() }
                                 .accessibilityIdentifier("waykin.session.nextMoment")
                             Button("Run to End") { appModel.runDemoToEnd() }
@@ -2389,8 +2390,8 @@ struct ActiveSessionView: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(theme.guideText)
-                        .disabled(appModel.demoController.isPaused ||
-                            appModel.demoController.tickIndex >= (appModel.demoController.currentScenario?.ticks.count ?? 0))
+                        .controlSize(.large)
+                        .disabled(!appModel.demoController.canAdvance)
                         .accessibilitySortPriority(1)
                     } else {
                         let signal = GPSSignalPresentation(state: appModel.liveSignalState)
@@ -2435,6 +2436,7 @@ struct ActiveSessionView: View {
                 appModel: appModel,
                 liraSkin: appModel.selectedLiraSkin,
                 escortMode: appModel.liraEscortMode,
+                isPreview: appModel.demoController.isRunning,
                 isPaused: appModel.activePresencePresentation.isPaused,
                 onPause: {
                     appModel.isLiveSessionActive ? appModel.pauseRealSession() : appModel.pauseDemo()

@@ -61,7 +61,7 @@ final class RealMovementSessionTests: XCTestCase {
         model.attachARWorldCommandHandler { deliveredBatches.append($0) }
         model.startRealCompanionWalk()
         audio.handledCues.removeAll()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         let pointsBefore = model.movementEngine.currentSession?.routePoints.count
         let commandBatchCountBeforeRejection = deliveredBatches.count
@@ -78,7 +78,7 @@ final class RealMovementSessionTests: XCTestCase {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeModel(provider: provider)
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
         let distanceBeforeBackground = model.movementEngine.currentSession?.distanceMeters
@@ -122,7 +122,7 @@ final class RealMovementSessionTests: XCTestCase {
         model.startRealCompanionWalk()
         audio.stopCalls = 0
         let startingBond = model.companion.bondLevel
-        let now = Date().addingTimeInterval(-5)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
 
@@ -146,7 +146,7 @@ final class RealMovementSessionTests: XCTestCase {
             let model = try makeModel(provider: provider)
             let initial = model.companion.bondLevel
             model.startRealCompanionWalk()
-            let now = Date().addingTimeInterval(-8)
+            let now = provider.now
             let samples = [
                 sample(at: now),
                 sample(at: now.addingTimeInterval(1), speed: 0),
@@ -184,7 +184,7 @@ final class RealMovementSessionTests: XCTestCase {
         let model = try makeModel(provider: provider, persistence: FailingPersistenceRepository())
         let initial = model.companion.bondLevel
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-5)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 3, speed: 1.5))
         model.endRealSession()
@@ -205,7 +205,7 @@ final class RealMovementSessionTests: XCTestCase {
         XCTAssertEqual(model.pathProgress.relation, .establishing)
 
         // Keep sample timestamps within maximumSampleAge (15s).
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
         provider.emit(sample(at: now.addingTimeInterval(4), northMeters: 4, speed: 1))
@@ -225,7 +225,7 @@ final class RealMovementSessionTests: XCTestCase {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeModel(provider: provider)
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         // Establish an accepted path first.
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
@@ -286,11 +286,13 @@ final class RealMovementSessionTests: XCTestCase {
             persistence: persistence,
             audioPlayer: audio ?? RealAudioSpy(),
             movementEngine: MovementEngine(
+                clock: provider,
                 integrityConfiguration: MovementIntegrityConfiguration(speedWindowSize: 1)
             ),
             realLocationProvider: provider,
             healthMetricsProvider: health ?? NullHealthMetricsProvider(),
-            fieldTestReceiptStore: nil
+            fieldTestReceiptStore: nil,
+            fieldTestNow: { provider.now }
         )
     }
 
@@ -310,7 +312,8 @@ final class RealMovementSessionTests: XCTestCase {
     }
 }
 
-final class FakeRealLocationProvider: RealLocationProviding {
+final class FakeRealLocationProvider: RealLocationProviding, ClockProviding {
+    var now = Date()
     var onLocationSample: ((LocationSample) -> Void)?
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
     var onSignalStateChange: ((LiveLocationSignalState) -> Void)?
@@ -335,6 +338,7 @@ final class FakeRealLocationProvider: RealLocationProviding {
     }
 
     func emit(_ sample: LocationSample) {
+        now = max(now, sample.timestamp)
         onLocationSample?(sample)
     }
 

@@ -245,7 +245,7 @@ final class SessionMapPresentationTests: XCTestCase {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeMapModel(provider: provider)
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 8, speed: 1.2))
         provider.emit(sample(at: now.addingTimeInterval(4), northMeters: 16, speed: 1.2))
@@ -275,7 +275,7 @@ final class SessionMapPresentationTests: XCTestCase {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeMapModel(provider: provider)
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 8, speed: 1.2))
         model.plannedWalkRoute = PlannedWalkRoute(
@@ -311,11 +311,13 @@ final class SessionMapPresentationTests: XCTestCase {
         return WaykinAppModel(
             persistenceStore: PersistenceStore(modelContainer: container),
             movementEngine: MovementEngine(
+                clock: provider,
                 integrityConfiguration: MovementIntegrityConfiguration(speedWindowSize: 1)
             ),
             realLocationProvider: provider,
             healthMetricsProvider: NullHealthMetricsProvider(),
-            fieldTestReceiptStore: nil
+            fieldTestReceiptStore: nil,
+            fieldTestNow: { provider.now }
         )
     }
 

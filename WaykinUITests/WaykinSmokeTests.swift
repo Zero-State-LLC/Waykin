@@ -187,6 +187,13 @@ final class WaykinSmokeTests: XCTestCase {
         }
     }
 
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testMemoryPersistsAcrossRelaunch() {
         launch(reset: true, location: "moving")
         XCTAssertTrue(app.staticTexts["waykin.persistence.mode"].waitForExistence(timeout: 8))
@@ -199,6 +206,7 @@ final class WaykinSmokeTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["waykin.summary.memoryWrite"].label, "WRITTEN")
         let remembered = app.staticTexts["waykin.summary.memory"].label
         XCTAssertFalse(remembered.isEmpty)
+        capture("07_saved_summary")
 
         // Return home to reliably open Memory History from Home
         let homeBtnAfterSummary = app.buttons.matching(identifier: "waykin.summary.home").firstMatch
@@ -242,7 +250,9 @@ final class WaykinSmokeTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts.matching(identifier: "waykin.persistence.mode").firstMatch.waitForExistence(timeout: 5))
 
+        XCTAssertTrue(app.staticTexts["waykin.memory.latest"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["waykin.memory.latest"].label, remembered)
+        capture("08_return_home")
         runBeginWalk()
         app.buttons["waykin.summary.home"].tap()
         XCTAssertTrue(app.staticTexts["waykin.memory.latest"].waitForExistence(timeout: 5))
@@ -395,6 +405,15 @@ final class WaykinSmokeTests: XCTestCase {
                 "Unexpected LOD label: \(lod.label)"
             )
         }
+        #if targetEnvironment(simulator)
+        XCTAssertTrue(app.staticTexts["waykin.ar.preview"].waitForExistence(timeout: 5))
+        let fallback = app.buttons["waykin.ar.returnToWalk"]
+        XCTAssertTrue(fallback.waitForExistence(timeout: 8))
+        capture("09_ar_fallback")
+        fallback.tap()
+        XCTAssertTrue(app.staticTexts["waykin.session.source"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["waykin.session.pause"].isEnabled)
+        #endif
     }
 
     private func runBeginWalk() {

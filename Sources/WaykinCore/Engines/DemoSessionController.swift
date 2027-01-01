@@ -77,8 +77,12 @@ public final class DemoSessionController {
         try? movementEngine.resumeSession()
     }
     
+    public var canAdvance: Bool {
+        isRunning && !isPaused && tickIndex < (currentScenario?.ticks.count ?? 0)
+    }
+
     public func advanceOneTick() {
-        guard let scenario = currentScenario, isRunning, !isPaused, tickIndex < scenario.ticks.count else { return }
+        guard canAdvance, let scenario = currentScenario else { return }
         let (delta, speed) = scenario.ticks[tickIndex]
         movementEngine.simulate(deltaSeconds: delta, speed: speed)
         if let previousState = currentExperienceState {
@@ -111,7 +115,7 @@ public final class DemoSessionController {
     }
     
     public func runToEnd() {
-        guard let scenario = currentScenario, isRunning, !isPaused else { return }
+        guard canAdvance, let scenario = currentScenario else { return }
         while tickIndex < scenario.ticks.count {
             advanceOneTick()
         }

@@ -43,7 +43,7 @@ enum SharedWalk {
     /// last observed behavior. The sentence never needs the route or a clock.
     static func memory(for events: [WorldEventKind]) -> String {
         if events.contains(.pursuitFades) {
-            return "The footsteps faded. Lira kept pace beside you."
+            return "As the presence faded, Lira moved ahead."
         }
         if events.contains(.bondMoment) {
             return "For a moment, you and Lira fell into the same rhythm."

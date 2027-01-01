@@ -181,6 +181,28 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         XCTAssertEqual(demoPresence.phrase, physicalPresence.phrase)
     }
 
+    func testCachedFixesCannotEarnBondAcrossStartOrResume() async throws {
+        let store = ReceiptCaptureStore()
+        let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 2_000))
+        let provider = ReceiptLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(clock: clock, provider: provider, receiptStore: store)
+        model.startRealCompanionWalk()
+        provider.emit(sample(at: clock.now.addingTimeInterval(-2)))
+        provider.emit(sample(at: clock.now, northMeters: 2, speed: 1))
+        XCTAssertEqual(model.liveAcceptedCount, 1)
+        model.pauseRealSession()
+        clock.now.addTimeInterval(6)
+        model.resumeRealSession()
+        provider.emit(sample(at: clock.now.addingTimeInterval(-4), northMeters: 4, speed: 1))
+        provider.emit(sample(at: clock.now.addingTimeInterval(-2), northMeters: 6, speed: 1))
+        provider.emit(sample(at: clock.now, northMeters: 8, speed: 1))
+        model.endRealSession()
+        await model.waitForPendingPersistence()
+        XCTAssertEqual(model.walkEnding, .noMovement)
+        XCTAssertEqual(store.receipts.single?.summary.bondDelta, 0)
+        XCTAssertEqual(model.persistenceMemoryCount, 0)
+    }
+
     func testPhysicalReceiptAggregatesAcceptedAndRejectedSamples() async throws {
         let store = ReceiptCaptureStore()
         let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 2_000))

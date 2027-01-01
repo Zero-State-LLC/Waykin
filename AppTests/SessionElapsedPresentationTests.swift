@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftData
 import WaykinCore
 import XCTest
@@ -64,6 +65,43 @@ final class SessionElapsedPresentationTests: XCTestCase {
         XCTAssertEqual(model.presentationElapsedSeconds(now: clock.now), 12, accuracy: 0.01)
     }
 
+    func testAudioAndSceneOverlapOnlyResumeAnAutomaticPause() throws {
+        let location = FakeRealLocationProvider(status: .authorizedWhenInUse)
+        let clock = MutableClock(Date(timeIntervalSince1970: 1_700_000_100))
+        let model = try makeModel(location: location, now: { clock.now })
+        func interrupt(_ type: AVAudioSession.InterruptionType, resume: Bool = true) {
+            model.handleAudioSessionInterruption(Notification(
+                name: AVAudioSession.interruptionNotification, object: nil,
+                userInfo: [
+                    AVAudioSessionInterruptionTypeKey: type.rawValue,
+                    AVAudioSessionInterruptionOptionKey: resume ? AVAudioSession.InterruptionOptions.shouldResume.rawValue : UInt(0)
+                ]
+            ))
+        }
+        model.startRealCompanionWalk()
+        clock.now.addTimeInterval(3)
+        interrupt(.began)
+        XCTAssertEqual(location.stopCount, 1)
+        model.handleScenePhase(.inactive)
+        clock.now.addTimeInterval(30)
+        model.handleScenePhase(.active)
+        XCTAssertEqual(model.realWalkState, .paused)
+        interrupt(.ended)
+        XCTAssertEqual(location.startCount, 2)
+        clock.now.addTimeInterval(2)
+        XCTAssertEqual(model.presentationElapsedSeconds(now: clock.now), 5, accuracy: 0.001)
+        model.pauseRealSession()
+        interrupt(.began)
+        interrupt(.ended)
+        XCTAssertEqual(model.realWalkState, .paused)
+        model.resumeRealSession()
+        interrupt(.began)
+        interrupt(.ended, resume: false)
+        XCTAssertEqual(model.realWalkState, .paused)
+        model.resumeRealSession()
+        XCTAssertEqual(model.realWalkState, .active)
+    }
+
     func testPausedPreviewCannotAdvanceTheMapOrCounters() throws {
         let location = FakeRealLocationProvider(status: .denied)
         let model = try makeModel(location: location)
@@ -73,6 +111,7 @@ final class SessionElapsedPresentationTests: XCTestCase {
         let count = model.pathProgress.acceptedSampleCount
         let meters = model.pathProgress.metersAlongPath
         model.advanceDemo()
+        model.runDemoToEnd()
         XCTAssertEqual(model.pathProgress.acceptedSampleCount, count)
         XCTAssertEqual(model.pathProgress.metersAlongPath, meters)
         XCTAssertEqual(model.demoController.tickIndex, 1)
