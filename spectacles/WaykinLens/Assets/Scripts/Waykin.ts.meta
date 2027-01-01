@@ -1,0 +1,73 @@
+- !<AssetImportMetadata/5c89a72d-d347-5fee-827a-13863e27871e>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 9de23780-7a0e-5065-9728-e6a4701a527d
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 9de23780-7a0e-5065-9728-e6a4701a527d
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> dbfc8653-e8fc-5604-80be-8fc284673adf
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/dbfc8653-e8fc-5604-80be-8fc284673adf>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  ComponentUid: 23af2724-0935-5c64-97f6-be474a0783de
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    {}
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - camera: !<reference.Camera> 00000000-0000-0000-0000-000000000000
+      lira: !<reference.ObjectPrefab> 00000000-0000-0000-0000-000000000000
+      surfaces: !<reference.ObjectPrefab> 00000000-0000-0000-0000-000000000000
+      foreground: !<reference.AudioComponent> 00000000-0000-0000-0000-000000000000
+      ambient: !<reference.AudioComponent> 00000000-0000-0000-0000-000000000000
+      moment: !<reference.AudioComponent> 00000000-0000-0000-0000-000000000000
+      bond_motif: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      companion_ahead: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      companion_near: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      distant_presence: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      lira_bond_milestone: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      lira_spawn_theme: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      pursuit_pressure: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      pursuit_release: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      quiet_shift: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Component.Camera camera'
+    - '// @input Asset.ObjectPrefab lira'
+    - '// @input Asset.ObjectPrefab surfaces'
+    - '// @input Component.AudioComponent foreground'
+    - '// @input Component.AudioComponent ambient'
+    - '// @input Component.AudioComponent moment'
+    - '// @input Asset.AudioTrackAsset bond_motif'
+    - '// @input Asset.AudioTrackAsset companion_ahead'
+    - '// @input Asset.AudioTrackAsset companion_near'
+    - '// @input Asset.AudioTrackAsset distant_presence'
+    - '// @input Asset.AudioTrackAsset lira_bond_milestone'
+    - '// @input Asset.AudioTrackAsset lira_spawn_theme'
+    - '// @input Asset.AudioTrackAsset pursuit_pressure'
+    - '// @input Asset.AudioTrackAsset pursuit_release'
+    - '// @input Asset.AudioTrackAsset quiet_shift'

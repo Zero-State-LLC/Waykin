@@ -1,0 +1,33 @@
+- !<AssetImportMetadata/408b954d-e6b1-5ca1-ba36-2b662c720f2b>
+  ImportedAssetIds:
+    Scene: !<reference> 9b3f74f8-a9c2-5595-80b1-e565634ee131
+  ImporterName: GltfImporter
+  PrimaryAsset: !<reference> 9b3f74f8-a9c2-5595-80b1-e565634ee131
+  PackageType: LegacyPackage
+  LegacyPackagePolicy: CanBeUnpackedTransparent
+  ExtraData:
+    {}
+  AssetDataMap:
+    {}
+  DependentFiles:
+    []
+  ImporterSettings: !<GltfImporterSettings>
+    UseLegacyImporter: false
+    WithMaterials: true
+    NamingConvention: ByCategorySanitizeV2
+    PersistentIdGenerationAlgorithm: DescriptorBased
+    AnimationCurveOptimization: true
+    CustomAnimationSamplingRate: 30.000000
+    ImportVertexColor: true
+    ImportTangents: true
+    ImportMorphTargetAnimation: true
+    ConvertMetersToCentimeters: true
+    RegenerateTangents: false
+  CompressionSettings: !<ComplexCompressionSettings>
+    Presets:
+      None Compression: !<FileCompressionSettings>
+        {}
+    ExtensionMappings:
+      mesh: None Compression
+    Overrides:
+      {}

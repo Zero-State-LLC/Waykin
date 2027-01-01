@@ -1936,6 +1936,8 @@ struct HomeView: View {
                                 .accessibilityIdentifier("waykin.home.skin.selected")
                             Text(appModel.appearancePreference.rawValue)
                                 .accessibilityIdentifier("waykin.home.appearance.selected")
+                            Text("contrast=\(UIAccessibility.isDarkerSystemColorsEnabled) reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
+                                .accessibilityIdentifier("waykin.system.comfort")
                             Text(appModel.pathProgress.relation.rawValue)
                                 .accessibilityIdentifier("waykin.path.relation")
                             Text(String(format: "%.2f", appModel.pathProgress.integrityPressure))

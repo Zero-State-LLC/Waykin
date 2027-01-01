@@ -58,6 +58,12 @@ jobs:
         working-directory: packages/waykin-core-ts
         run: npm test
 
+      - name: Exercise standalone Lens, assets and scene bindings
+        run: |
+          export WAYKIN_LENS_BUILD="$RUNNER_TEMP/waykin-lens"
+          node packages/waykin-core-ts/node_modules/typescript/bin/tsc -p spectacles/tsconfig.check.json --outDir "$WAYKIN_LENS_BUILD"
+          node --test spectacles/tests/*.test.mjs
+
       - name: Verify the Lens core copy is in sync
         run: bash scripts/sync_core_ts.sh --check
 
@@ -104,7 +110,7 @@ jobs:
       matrix:
         size: [compact, large]
     runs-on: macos-26
-    timeout-minutes: 28
+    timeout-minutes: 38
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
@@ -119,11 +125,32 @@ jobs:
       - name: Run simulator journey
         timeout-minutes: 24
         run: make validate-simulator
+      - name: Repeat journeys with Increase Contrast and Reduce Motion
+        if: matrix.size == 'large'
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl create 'Waykin Comfort' com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max)"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl ui "$device" increase_contrast enabled
+          xcrun simctl spawn "$device" defaults write com.apple.Accessibility ReduceMotionEnabled -bool YES
+          xcrun simctl shutdown "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl ui "$device" increase_contrast
+          xcodebuild test-without-building -project Waykin.xcodeproj -scheme Waykin -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            -only-testing:WaykinUITests/WaykinSmokeTests/testSettingsAppearanceForce \
+            -only-testing:WaykinUITests/WaykinSmokeTests/testActiveSessionAccessibilityAtLargestTextSize \
+            -only-testing:WaykinUITests/ScreenshotMatrixCaptureTests/testCaptureDayNightWalkSurfaces \
+            -resultBundlePath "$RUNNER_TEMP/Comfort.xcresult" 2>&1 | tee "$RUNNER_TEMP/comfort.log" | tail -40
+          grep -F 'WAYKIN_COMFORT contrast=true reduceMotion=true' "$RUNNER_TEMP/comfort.log"
       - name: Export simulator evidence
         if: always()
         run: |
           if [[ -d "$RUNNER_TEMP/WaykinUI.xcresult" ]]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/WaykinUI.xcresult" --output-path "$RUNNER_TEMP/screens"
+          fi
+          if [[ -d "$RUNNER_TEMP/Comfort.xcresult" ]]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Comfort.xcresult" --output-path "$RUNNER_TEMP/comfort"
           fi
       - name: Store simulator evidence
         if: always()
@@ -133,6 +160,8 @@ jobs:
           path: |
             ${{ runner.temp }}/waykin-ui.log
             ${{ runner.temp }}/screens
+            ${{ runner.temp }}/comfort
+            ${{ runner.temp }}/comfort.log
             /tmp/waykin-xcodebuild.log
           retention-days: 7
 

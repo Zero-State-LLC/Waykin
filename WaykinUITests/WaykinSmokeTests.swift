@@ -367,6 +367,9 @@ final class WaykinSmokeTests: XCTestCase {
         let appearance = app.staticTexts.matching(identifier: "waykin.home.appearance.selected").firstMatch
         XCTAssertTrue(appearance.waitForExistence(timeout: 5))
         XCTAssertEqual(appearance.label, "night")
+        let comfort = app.staticTexts.matching(identifier: "waykin.system.comfort").firstMatch
+        XCTAssertTrue(comfort.waitForExistence(timeout: 5))
+        print("WAYKIN_COMFORT " + comfort.label)
 
         settings.tap()
         let day = app.descendants(matching: .any).matching(identifier: "waykin.settings.appearance.day").firstMatch
