@@ -168,6 +168,14 @@ jobs:
           fi
           echo "No untracked files under Tests/Vectors."
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare generated ES2019 Lens and Swift distances
+        run: |
+          npm ci --prefix packages/waykin-core-ts
+          node scripts/check_shared_distance.mjs
+
       - name: Upload core parity vectors
         if: always()
         uses: actions/upload-artifact@v4
