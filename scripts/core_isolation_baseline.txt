@@ -8,7 +8,6 @@
 # RealLocationProvider is a foreground Core Location adapter; session
 # memories persist via SwiftData). Do NOT add entries without explicit
 # architecture review — the goal is for this file to shrink, not grow.
-Location/MovementIntegrity.swift|CoreLocation
 Location/RealLocationProvider.swift|CoreLocation
 Persistence/PersistenceStore.swift|SwiftData
 Persistence/WaykinPersistenceActor.swift|SwiftData

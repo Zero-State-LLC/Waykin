@@ -18,7 +18,7 @@ function decode(value: number | string | null | undefined): number | null | unde
   throw new Error(`Invalid encoded double ${value}`);
 }
 
-test("Swift-generated movement family is present, schema-valid and within D-100 distance bound", () => {
+test("Swift-generated movement family is present, schema-valid and exact for every field (ADR-0005)", () => {
   let repo = process.cwd();
   while (!existsSync(join(repo, "specs/001-spectacles-lira-walk/contracts"))) {
     const parent = dirname(repo);
@@ -39,9 +39,7 @@ test("Swift-generated movement family is present, schema-valid and within D-100 
     const sample = Object.fromEntries(Object.entries(step.sample).map(([key, value]) => [key, decode(value)])) as unknown as LocationSample;
     const actual = processor.process(sample, step.receivedAt);
     const expected = step.expected;
-    assert.ok(Math.abs(actual.distanceDelta - expected.distanceDelta) <= vector.distanceToleranceMeters,
-      `step ${index}: distance ${actual.distanceDelta} differs from Swift ${expected.distanceDelta}`);
-    // D-100 currently authorizes distance only. Speed and decisions stay exact.
-    assert.deepEqual({ ...actual, distanceDelta: expected.distanceDelta }, expected, `step ${index}`);
+    assert.equal(vector.distanceToleranceMeters, 0);
+    assert.deepEqual(actual, expected, `step ${index}`);
   }
 });

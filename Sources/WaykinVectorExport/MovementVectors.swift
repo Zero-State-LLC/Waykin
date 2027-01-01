@@ -35,7 +35,24 @@ extension WaykinVectorExport {
             sample(1032, 0.01002, speed: 0.55),
             sample(1033, 0.01002, speed: 0.25),
             sample(1034, 0.01002, speed: 0.25),
-            sample(1035, 0.01002, speed: 0.25)
+            sample(1035, 0.01002, speed: 0.25),
+            // Non-equatorial, date-line, polar and near-antipodal inputs exercise
+            // branches the original equatorial regression never reached.
+            sample(1040, 0, reset: true),
+            sample(1042, 0, latitude: 0.000036),
+            sample(1050, 179.99999, latitude: 35, reset: true),
+            sample(1052, -179.99999, latitude: 35),
+            sample(1060, 0, latitude: 89.99999, reset: true),
+            sample(1062, 180, latitude: 89.99999),
+            sample(1070, 0, reset: true),
+            sample(1072, 179.99999, latitude: -0.00001),
+            // Original #27 call-history counterexample. Repeat after other pairs.
+            sample(1080, Double(bitPattern: 0xc0667ff7ced91687), latitude: -80, reset: true),
+            sample(1082, Double(bitPattern: 0xc0667ff75c22f5d4), latitude: Double(bitPattern: 0xc054000027d62be0)),
+            sample(1090, 0, reset: true),
+            sample(1092, 0.00002),
+            sample(1100, Double(bitPattern: 0xc0667ff7ced91687), latitude: -80, reset: true),
+            sample(1102, Double(bitPattern: 0xc0667ff75c22f5d4), latitude: Double(bitPattern: 0xc054000027d62be0))
         ]
         var processor = MovementIntegrityProcessor()
         let steps: [[String: Any]] = inputs.enumerated().map { index, input in
@@ -63,6 +80,6 @@ extension WaykinVectorExport {
         }
         try writeFamilyVector(["schemaVersion": 1, "family": "movement", "vectorId": "integrity-sequence",
             "source": ["generatedBy": "WaykinVectorExport", "swiftTree": swiftTree],
-            "distanceToleranceMeters": 0.05, "steps": steps], family: "movement", name: "integrity-sequence", outDir: outDir)
+            "distanceToleranceMeters": 0, "steps": steps], family: "movement", name: "integrity-sequence", outDir: outDir)
     }
 }

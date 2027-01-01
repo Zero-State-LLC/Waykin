@@ -39,7 +39,7 @@
       }
     },
     "distanceToleranceMeters": {
-      "const": 0.05
+      "const": 0
     },
     "steps": {
       "type": "array",

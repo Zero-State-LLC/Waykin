@@ -1,6 +1,7 @@
 # Waykin • What Lira remembers
 
-Master design for the iPhone release and shared movement contract · 1 January 2027  
+Master design for the iPhone release and shared movement contract · 1 January 2027
+
 Product decision record [ADR-0005](../decisions/ADR-0005-shared-walks.md) · [Build specification](../../specs/002-shared-walks/spec.md) · [Glossary](../../GLOSSARY.md)
 
 ## The promise

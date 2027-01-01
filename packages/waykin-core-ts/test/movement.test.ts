@@ -4,10 +4,24 @@ import { MovementIntegrityProcessor, MovementEngine, MovementError, movementDist
   makeMovementIntegrityConfiguration, type LocationSample } from "../src/index.js";
 
 const sample = (timestamp: number, meters = 0, extra: Partial<LocationSample> = {}): LocationSample => ({
-  timestamp, latitude: meters / 6371008.8 * 180 / Math.PI, longitude: 0,
+  // Travel east on the equator, where longitude is exactly arc length / semi-major axis.
+  timestamp, latitude: 0, longitude: meters / 6378137 * 180 / Math.PI,
   horizontalAccuracy: 5, reportedSpeedMetersPerSecond: NaN, ...extra,
 });
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+
+test("WGS84 inverse uses the ellipsoid on the equator, a meridian and the date line", () => {
+  const from = { latitude: 0, longitude: 0 };
+  // Independent WGS84 references. Along the equator an arc is a * delta radians.
+  close(movementDistanceMeters(from, { latitude: 0, longitude: 1 }), 111319.49079327357);
+  close(movementDistanceMeters(from, { latitude: 1, longitude: 0 }), 110574.38855779878);
+  close(movementDistanceMeters({ latitude: 0, longitude: 179.5 },
+    { latitude: 0, longitude: -179.5 }), 111319.49079327357);
+  assert.equal(movementDistanceMeters(from, from), 0);
+  // Keep the previous spherical northbound input as a migration regression.
+  close(movementDistanceMeters(from, { latitude: 4 / 6371008.8 * 180 / Math.PI, longitude: 0 }),
+    3.9776679180178767);
+});
 
 test("integrity validates coordinates, accuracy and sample freshness before anchoring", () => {
   const p = new MovementIntegrityProcessor();
