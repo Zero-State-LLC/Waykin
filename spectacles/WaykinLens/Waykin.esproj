@@ -1,0 +1,53 @@
+studioVersion:
+  major: 5
+  minor: 22
+  patch: 0
+  build: 26060505
+  type: Public
+coreVersion: 364
+clientVersion: 13.94
+updateCheckpoint: 101
+sceneId: 4e2d847f-5a2c-5fe8-9ec4-bc7031a0c765
+metaInfo:
+  hints:
+    []
+  tags:
+    []
+  lensName: Waykin
+  lensDescriptors:
+    []
+  lensApplicableContext:
+    - live_camera
+    - reply_camera
+    - video_chat
+  lensApplicability:
+    - Front
+    - Back
+  lensClientCompatibilities:
+    - Spectacles
+  platformBundlesEnabled: false
+  iconHash: ""
+  videoPreviewHash: ""
+  fromTemplateName: Spectacles
+  fromTemplateUrl: Lens Studio 5.21.0.26041305
+  activationCamera: Front
+  sourceMapEnabled: false
+  shaderCacheInvalidationEnabled: false
+  usingMinClientVersions: false
+  androidMinClientVersion:
+    major: 0
+    minor: 0
+    patch: 0
+    build: 0
+  iOSMinClientVersion:
+    major: 0
+    minor: 0
+    patch: 0
+    build: 0
+  documentId: 1806e3be-c358-5367-87d0-3eb3f1411c83
+  originalDocumentId: df4f4cf7-da2a-5391-9337-e3081e371e7a
+  packageId: ""
+  packageVersion: ""
+  spkPrivilegeLevel: Generic
+  gluboEnabled: false
+targetPlatform: Spectacles

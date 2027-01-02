@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Isolation check for packages/waykin-core-ts/src.
+ * Isolation check for packages/waykin-core-ts/src and standalone Lens logic.
  *
  * Fails (exit 1, lists every offence) when any TypeScript source under src/
  *   - imports/requires anything that is not a relative './' or '../' path,
@@ -63,7 +63,10 @@ function forEachMatch(code, re, cb) {
   }
 }
 
-const files = walk(srcDir);
+const logic = join(packageRoot, "../../spectacles/WaykinLens/Assets/Scripts/logic");
+const logicFiles = walk(logic);
+if (!logicFiles.length) throw new Error("Lens logic sources are missing");
+const files = [...walk(srcDir), ...logicFiles];
 const offences = [];
 
 for (const file of files) {
@@ -87,6 +90,9 @@ for (const file of files) {
   });
 
   for (const [spec, line] of specs) {
+    if (logicFiles.includes(file) && !/^\.\/[\w-]+$/.test(spec) && spec !== "../core/index") {
+      offences.push('Lens logic may import only sibling logic and the shared core in ' + rel + ' at ' + line);
+    }
     if (!spec.startsWith("./") && !spec.startsWith("../")) {
       offences.push(`${rel}:${line}: non-relative import "${spec}"`);
     }

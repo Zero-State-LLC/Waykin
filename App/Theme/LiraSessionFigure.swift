@@ -165,8 +165,10 @@ struct LiraSessionFigure: View {
     private func stillImage(_ name: String) -> some View {
         Image(name)
             .resizable()
-            .scaledToFit()
-            .frame(width: 140, height: 120)
+            .scaledToFill()
+            .frame(width: 146, height: 146)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(theme.surface.opacity(0.55), lineWidth: 1))
     }
 
     private func transitionStill(to newName: String?) {
@@ -253,7 +255,7 @@ struct LiraSessionFigure: View {
                 )
             )
             .rotationEffect(.degrees(bondOrbitAngle))
-            .frame(width: 126, height: 126)
+            .frame(width: 162, height: 162)
             .opacity(pose == .bond || pose == .guide || pose == .manifesting ? 1 : 0.35)
             .accessibilityHidden(true)
     }

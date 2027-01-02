@@ -1,5 +1,7 @@
 # Decisions log: Lira Walks With You
 
+> **Shared walks amendment · #30**  For the [standalone project](../../spectacles/WaykinLens/README.md), [ADR-0006](../../docs/decisions/ADR-0006-standalone-lens.md) takes precedence over the earlier package, hierarchy, Demo, Bond and checkpoint rules below. A saved walk needs one accepted segment adding distance. Eligible walks add one Bond point. Practice leaves both Bond and the journal alone. See the [build record](../../docs/design/receipts/LENS_STANDALONE_REVIEW.md) for current evidence and remaining editor and device checks.
+
 Status values:
 
 - **proposed**: The recommended default. Implementers use it until Danny decides.
@@ -7,6 +9,13 @@ Status values:
 - **superseded by CF-xx**: Overruled by the Conflicts table, which links the winning value.
 
 Each entry ends with a decision line for Danny. Gap IDs refer to `gap-audit.md`.
+
+### D-325 SPECS 27 build target
+- **Status**: accepted (user, 2026-10-13; selected “SPECS 27; update the build target” in the build session).
+- **Decision**: This Lens build targets **SPECS 27**, not Spectacles (2024). Supersedes the 2024 hardware and toolchain pins in NC-05/NC-50/NC-51 and LSB-001/003/004 for this build.
+- **Toolchain pin**: Lens Studio **5.24.1.26100516**; the checked-in SIK and SUIK package artifacts each have descriptor version **2.0.0**. SIK's observed runtime banner is **0.18.0**; do not equate descriptor versions with runtime/library release versions. SUIK's separate release identity remains `NOT_COMPUTABLE`.
+- **Evidence boundary**: This authorizes the target change, not physical compatibility, package API compatibility, or completed gameplay. Revalidate location, permissions, battery APIs, tracking, performance and publishing on SPECS 27. The old 2024 OS minimum and 45-minute runtime claim do not establish SPECS 27 behavior. No safety, privacy, determinism or parity requirement is waived.
+- **Scope**: No additional 2024-compatible artifact is required by this build. Gameplay core ownership and existing task dependencies remain unchanged.
 
 ### D-001 Time context fed to core
 - **Status**: accepted (Danny, 2026-10-11 11:03 PM PT)
@@ -271,8 +280,8 @@ Each entry ends with a decision line for Danny. Gap IDs refer to `gap-audit.md`.
 - **Danny**: yes / no / change
 
 ### D-038 Distance formula
-- **Status**: accepted (Danny, 2026-10-11 11:03 PM PT)
-- **Recommended default**: Haversine with R = 6 371 008.8 m. Movement vectors must match within ±0.05 m (D-100).
+- **Status**. Historical choice superseded for new walks by [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md) and revised D-100 in #30.
+- **Revised decision**. Replace the original 6 371 008.8 m sphere and 5 cm allowance with shared WGS84 and zero tolerance. Keep the previous evidence and saved results.
 - **Affects**: GAP-GPS-05.
 - **Danny**: yes / no / change
 
@@ -492,7 +501,7 @@ Doc keys: B = behavior-spec, P = presentation-spec, L = lens-studio-build. A "CF
 
 | ID | Title | Recommended default | Doc |
 |---|---|---|---|
-| D-100 | Distance function | Haversine, R = 6 371 008.8 m; movement vectors ±0.05 m | B |
+| D-100 | Distance function | Shared WGS84 inverse, all movement fields exact (#30) | B |
 | D-101 | No GPS speed | `reportedSpeed = NaN` | B |
 | D-102 | Duplicate fixes | Dropped in the adapter | B |
 | D-103 | Tick cadence | One core update per accepted sample | B |
@@ -606,7 +615,7 @@ Each resolution is binding as **proposed** until Danny accepts or changes it (ta
 | CF-24 | Panel inventory | LSB: Intro, HUD, Summary, Notice; P adds Permissions, Safety, Memories, error; B adds Recovery | Use the union: Intro(Home), Permissions, Safety, HUD, Summary, Memories, Recovery, Error (replaces Notice), Debug (D-055). |
 | CF-25 | Summary copy | B "Bond deepened +d"; P `Bond +d / Bond d / Bond held`; D-051 "Back to Home" | Use **PRS-058** (iOS `3017-3022`) and the button `Done`. |
 | CF-26 | Events label | D-050 / D-126 "{n} moments"; P `Moments / {n}` | Use the P metric layout. |
-| CF-27 | Movement distance tolerance | D-038 1e-6 m; D-100 ±0.05 m | **D-100**. |
+| CF-27 | Movement distance tolerance | Earlier D-038 and D-100 tolerances superseded | **Revised D-100**, zero. |
 | CF-28 | Reported speed | D-039 NaN; LSB −1 | **NaN**. Both hit the fallback; NaN is canonical. |
 | CF-29 | Permissions | GAP-PUB-01 / FR-014 RawLocation + Internet; D-301 RawLocation only | **D-301**, but verify it in TST-051 and at publish (T073). If GPS fails without Internet, add `InternetModule` and amend D-301. |
 | CF-30 | Lens OS pause | D-036 platform event; BEH-029 > 5 s frame-gap proxy | Use the event if T069 finds one; otherwise use the proxy. Both lead to an implicit pause and ERR-LIFE-02 with no auto-resume. |

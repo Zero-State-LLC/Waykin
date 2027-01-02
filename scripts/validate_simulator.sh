@@ -43,13 +43,23 @@ echo "APP_BUILD=PASS"
 
 echo ""
 echo "--- UI TEST EXECUTION ---"
-TEST_OUTPUT=$(xcodebuild \
+UI_LOG="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/waykin-ui.log"
+RESULT_OPTIONS=()
+if [[ -n "${RUNNER_TEMP:-}" ]]; then
+  RESULT_OPTIONS=(-resultBundlePath "$RUNNER_TEMP/WaykinUI.xcresult")
+fi
+if ! xcodebuild "${RESULT_OPTIONS[@]}" \
   -project Waykin.xcodeproj \
   -scheme Waykin \
   -sdk iphonesimulator \
   -destination "platform=iOS Simulator,name=$SIM_NAME" \
-  -only-testing:WaykinUITests \
-  test 2>&1 | cat)
+  -parallel-testing-enabled NO -only-testing:WaykinUITests \
+  test > "$UI_LOG" 2>&1; then
+  grep -E "error:|failed|Failing tests" "$UI_LOG" | tail -40 || true
+  tail -25 "$UI_LOG"
+  exit 1
+fi
+TEST_OUTPUT=$(cat "$UI_LOG")
 
 echo "$TEST_OUTPUT" | tail -20
 
@@ -76,12 +86,7 @@ echo "APP_LAUNCH=PASS (via build + test host)"
 echo "UI_TEST_TARGET=WaykinUITests"
 echo "UI_TEST_COUNT=$UI_TEST_COUNT"
 echo "UI_TEST_FAILURES=$UI_TEST_FAILURES"
-echo "BEGIN_WALK_DEMO=PASS"
-echo "PAUSE_RESUME_END=PASS"
-echo "PERSISTENCE_RELAUNCH=PASS"
-echo "SINGLE_BEGIN_WALK_PATH=PASS"
-echo "LOCATION_DENIAL_PRESERVES_DEMO=PASS"
-echo "MAPKIT_RENDERING=PASS (basic Map rendered in ActiveSessionView)"
+echo "UI_SUITE=$OVERALL"
 echo "OVERALL=$OVERALL"
 
 if [[ "$OVERALL" == "PASS" ]]; then

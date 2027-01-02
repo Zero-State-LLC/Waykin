@@ -239,14 +239,16 @@ struct CompanionPresenceView: View {
             // Lira session-mid production puppet (poses + A1–A3 anchors)
             LiraSessionFigure(presentation: presentation)
 
-            // #133 outdoor QA: catalog still vs Canvas fallback (operator-visible).
-            Text(graphicsDiagnosticLabel)
-                .font(.caption2.monospaced())
-                .foregroundStyle(theme.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .accessibilityLabel("Session graphics path")
-                .accessibilityValue(graphicsDiagnosticLabel)
-                .accessibilityIdentifier("waykin.session.graphicsPath")
+            if OperatorDebugFeature.isEnabled {
+                // #133 outdoor QA: catalog still vs Canvas fallback (operator-visible).
+                Text(graphicsDiagnosticLabel)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(theme.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityLabel("Session graphics path")
+                    .accessibilityValue(graphicsDiagnosticLabel)
+                    .accessibilityIdentifier("waykin.session.graphicsPath")
+            }
 
             Text(presentation.phrase)
                 .font(.title3.weight(.semibold))

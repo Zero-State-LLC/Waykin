@@ -1,5 +1,7 @@
 # Feature specification: Lira Walks With You (Snap Spectacles)
 
+> **Shared walks amendment · #30**  For the [standalone project](../../spectacles/WaykinLens/README.md), [ADR-0006](../../docs/decisions/ADR-0006-standalone-lens.md) takes precedence over the earlier package, hierarchy, Demo, Bond and checkpoint rules below. A saved walk needs one accepted segment adding distance. Eligible walks add one Bond point. Practice leaves both Bond and the journal alone. See the [build record](../../docs/design/receipts/LENS_STANDALONE_REVIEW.md) for current evidence and remaining editor and device checks.
+
 **Feature branch**: `001-spectacles-lira-walk`
 **Created**: 2026-10-11
 **Status**: Approved specification (D-/CF- decisions accepted in `decisions.md`; implementation and device acceptance remain open)
@@ -133,7 +135,7 @@ See `data-model.md`.
 - **NC-03**: Consumer Specs battery life is not established here; on-device drain remains `NOT_COMPUTABLE` until T202/TST-071 receipts.
 - **NC-05/NC-50/NC-51**: Reconfirm current Spectacles Developer Program pricing and terms before procurement; do not infer them from historic pricing.
 - **CF-29**: Mobile Kit combined with sensitive location is outside this MVP; phase-2 publishability requires a separate decision.
-- **D-324**: Swift iOS gameplay and exported vectors govern core parity. Spectacles-specific presentation defaults follow accepted B/P/L decisions; whether iOS remains the primary shipped product is a separate product decision.
+- **D-324**. Swift gameplay and exported vectors govern core parity. iPhone leads shipping priority under [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md). The standalone Lens follows accepted B/P/L presentation decisions. #30 governs the shared distance model and new walk eligibility.
 
 ## Workflows
 

@@ -139,7 +139,7 @@ struct WKStateChip: View {
                 .font(.caption.weight(.semibold))
                 .tracking(0.6)
         }
-        .foregroundStyle(state.color(in: theme))
+        .foregroundStyle(theme.textPrimary)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(state.color(in: theme).opacity(0.14))

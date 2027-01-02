@@ -40,10 +40,13 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         let receipt = try XCTUnwrap(enabledStore.receipts.single)
         XCTAssertEqual(receipt.mode, .demo)
         XCTAssertEqual(receipt.outcome, .completed)
-        XCTAssertEqual(receipt.persistence, .succeeded)
+        XCTAssertEqual(receipt.persistence, .notAttempted)
+        XCTAssertEqual(enabled.persistenceMemoryCount, 0)
+        XCTAssertEqual(enabled.walkEnding, .preview)
+        XCTAssertEqual(receipt.summary.bondDelta, 0)
         XCTAssertEqual(receipt.summary.durationSeconds, 280)
         XCTAssertEqual(receipt.summary.bondDelta, enabled.lastSummary?.bondDelta)
-        XCTAssertTrue(receipt.summary.memoryWritten)
+        XCTAssertFalse(receipt.summary.memoryWritten)
         XCTAssertEqual(
             receipt.timeline
                 .filter { $0.category == .worldEventEmitted }
@@ -155,7 +158,7 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         enabled.endDemo()
         await enabled.waitForPendingPersistence()
         XCTAssertEqual(enabledStore.receipts.count, 1)
-        XCTAssertEqual(enabled.persistenceMemoryCount, 1)
+        XCTAssertEqual(enabled.persistenceMemoryCount, 0)
     }
 
     func testDemoAndPhysicalPathsExposeTheSamePresenceContract() throws {
@@ -176,6 +179,51 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         XCTAssertEqual(demoPresence.behavior.rawValue, physicalPresence.behavior.rawValue)
         XCTAssertEqual(demoPresence.pursuitState, physicalPresence.pursuitState)
         XCTAssertEqual(demoPresence.phrase, physicalPresence.phrase)
+    }
+
+    func testCachedFixesCannotEarnBondAcrossStartOrResume() async throws {
+        let store = ReceiptCaptureStore()
+        let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 2_000))
+        let provider = ReceiptLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(clock: clock, provider: provider, receiptStore: store)
+        model.startRealCompanionWalk()
+        provider.emit(sample(at: clock.now.addingTimeInterval(-2)))
+        provider.emit(sample(at: clock.now, northMeters: 2, speed: 1))
+        XCTAssertEqual(model.liveAcceptedCount, 1)
+        model.pauseRealSession()
+        clock.now.addTimeInterval(6)
+        model.resumeRealSession()
+        provider.emit(sample(at: clock.now.addingTimeInterval(-4), northMeters: 4, speed: 1))
+        provider.emit(sample(at: clock.now.addingTimeInterval(-2), northMeters: 6, speed: 1))
+        provider.emit(sample(at: clock.now, northMeters: 8, speed: 1))
+        model.endRealSession()
+        await model.waitForPendingPersistence()
+        XCTAssertEqual(model.walkEnding, .noMovement)
+        XCTAssertEqual(store.receipts.single?.summary.bondDelta, 0)
+        XCTAssertEqual(model.persistenceMemoryCount, 0)
+    }
+
+    func testDiagnosticsFailureDoesNotUndoASuccessfulCommit() async throws {
+        let store = ReceiptCaptureStore()
+        let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 2_000))
+        let provider = ReceiptLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(clock: clock, provider: provider, failCount: true, receiptStore: store)
+        let initialBond = model.companion.bondLevel
+        model.startRealCompanionWalk()
+        provider.emit(sample(at: clock.now))
+        clock.now.addTimeInterval(2)
+        provider.emit(sample(at: clock.now, northMeters: 2, speed: 1))
+        model.endRealSession()
+        model.endRealSession()
+        await model.waitForPendingPersistence()
+
+        XCTAssertEqual(model.walkEnding, .saved)
+        XCTAssertEqual(model.persistenceMemoryCount, 1)
+        XCTAssertEqual(try model.persistenceStore.memoryCount(), 1)
+        XCTAssertEqual(try model.persistenceStore.loadCompanion()?.bondLevel, initialBond + 1)
+        XCTAssertEqual(model.companion.bondLevel, initialBond + 1)
+        XCTAssertEqual(store.receipts.single?.summary.memoryWritten, true)
+        XCTAssertEqual(store.receipts.single?.summary.bondDelta, 1)
     }
 
     func testPhysicalReceiptAggregatesAcceptedAndRejectedSamples() async throws {
@@ -225,12 +273,13 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
     func testReceiptWriteFailureIsExplicitAndDoesNotUndoMemory() async throws {
         let store = ReceiptCaptureStore(error: .writeFailed)
         let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 4_000))
-        let model = try makeModel(clock: clock, receiptStore: store)
-
-        model.startDemo(.calmDayWalk)
-        model.runDemoToEnd()
-        clock.now = clock.now.addingTimeInterval(96)
-        model.endDemo()
+        let provider = ReceiptLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(clock: clock, provider: provider, receiptStore: store)
+        model.startRealCompanionWalk()
+        provider.emit(sample(at: clock.now))
+        clock.now.addTimeInterval(2)
+        provider.emit(sample(at: clock.now, northMeters: 2, speed: 1))
+        model.endRealSession()
         await model.waitForPendingPersistence()
 
         XCTAssertEqual(model.fieldTestReceiptError, .writeFailed)
@@ -254,12 +303,12 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
 
         let receipt = try XCTUnwrap(store.receipts.single)
         XCTAssertEqual(receipt.outcome, .completed)
-        XCTAssertEqual(receipt.persistence, .succeeded)
-        XCTAssertTrue(receipt.summary.memoryWritten)
-        XCTAssertEqual(model.persistenceMemoryCount, 1)
+        XCTAssertEqual(receipt.persistence, .notAttempted)
+        XCTAssertFalse(receipt.summary.memoryWritten)
+        XCTAssertEqual(model.persistenceMemoryCount, 0)
     }
 
-    func testStartingNextDemoBeforePersistFinishesDoesNotStealPriorReceipt() async throws {
+    func testTwoPreviewsKeepDistinctReceiptsWithoutChangingRealHistory() async throws {
         let store = ReceiptCaptureStore()
         let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 6_000))
         let model = try makeModel(clock: clock, receiptStore: store)
@@ -273,7 +322,7 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         let firstRelation = model.pathProgress.relation.rawValue
         let firstAcceptedSamples = model.pathProgress.acceptedSampleCount
         let firstMetersAlongPath = model.pathProgress.metersAlongPath
-        // Begin the next demo while the prior durable write / receipt finish is pending.
+        // The second preview must not replace the first receipt.
         model.returnHome()
         clock.now = clock.now.addingTimeInterval(1)
         model.startDemo(.calmDayWalk)
@@ -281,7 +330,7 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
 
         XCTAssertEqual(store.receipts.count, 1)
         XCTAssertEqual(store.receipts[0].outcome, .completed)
-        XCTAssertEqual(store.receipts[0].persistence, .succeeded)
+        XCTAssertEqual(store.receipts[0].persistence, .notAttempted)
         // Diagnostics must be snapshotted at End, not read from globals the next
         // session has already reset — otherwise a completed walk's receipt reports
         // the next session's (or an empty) path trace.
@@ -306,28 +355,69 @@ final class FieldTestReceiptIntegrationTests: XCTestCase {
         XCTAssertEqual(store.receipts.count, 2)
         XCTAssertEqual(store.receipts[1].outcome, .completed)
         let companion = try model.persistenceStore.loadCompanion()
-        // Durable bond must match the optimistic in-memory companion after both
-        // FIFO-chained completed-session writes (demo bondDelta is experience-owned).
         XCTAssertEqual(companion?.bondLevel, model.companion.bondLevel)
         let memoryCount = try await model.persistence.memoryCount()
-        XCTAssertEqual(memoryCount, 2)
-        XCTAssertGreaterThan(
-            companion?.bondLevel ?? 0,
-            CanonicalCompanionIdentity.defaultCompanion().bondLevel
-        )
+        XCTAssertEqual(memoryCount, 0)
+        XCTAssertEqual(companion?.bondLevel, CanonicalCompanionIdentity.defaultCompanion().bondLevel)
+    }
+
+    func testTwoShortRealWalksCommitOnceEachAndPreviewCannotReplaceThem() async throws {
+        let clock = ReceiptTestClock(now: Date(timeIntervalSince1970: 7_000))
+        let store = ReceiptCaptureStore()
+        let provider = ReceiptLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(clock: clock, provider: provider, receiptStore: store)
+        let initial = model.companion.bondLevel
+        for index in 1...2 {
+            model.startRealCompanionWalk()
+            provider.emit(sample(at: clock.now))
+            clock.now.addTimeInterval(2)
+            provider.emit(sample(at: clock.now, northMeters: 2, speed: 1))
+            model.endRealSession()
+            model.endRealSession()
+            await model.waitForPendingPersistence()
+            let saved = try XCTUnwrap(model.lastSummary)
+            XCTAssertEqual(model.walkEnding, .saved)
+            XCTAssertEqual(saved.bondDelta, 1)
+            XCTAssertEqual(store.receipts.last?.summary.memoryWritten, true)
+            XCTAssertEqual(store.receipts.last?.summary.pathAcceptedSampleCount, 1)
+            XCTAssertEqual(model.companion.bondLevel, initial + index)
+            XCTAssertEqual(model.companion.lastSessionID, saved.sessionID)
+            model.returnHome()
+            model.startDemo(.calmDayWalk)
+            model.runDemoToEnd()
+            model.endDemo()
+            await model.waitForPendingPersistence()
+            XCTAssertEqual(model.companion.lastSessionID, saved.sessionID)
+            XCTAssertEqual(model.companion.bondLevel, initial + index)
+            let rows = try await model.persistence.recentCompletedSessions(limit: 10)
+            XCTAssertEqual(rows.count, index)
+            XCTAssertEqual(rows.first?.memoryText, saved.memory.text)
+            XCTAssertEqual(rows.first?.sessionID, saved.sessionID)
+            XCTAssertEqual(try model.persistenceStore.loadCompanion()?.bondLevel, initial + index)
+            model.returnHome()
+            clock.now.addTimeInterval(10)
+        }
+        XCTAssertEqual(store.receipts.map(\.mode), [.physical, .demo, .physical, .demo])
     }
 
     private func makeModel(
         clock: ReceiptTestClock,
         audio: (any AudioCuePlaying)? = nil,
         provider: ReceiptLocationProvider = ReceiptLocationProvider(status: .authorizedWhenInUse),
+        failCount: Bool = false,
         receiptStore: (any FieldTestReceiptStoring)?
     ) throws -> WaykinAppModel {
         let schema = Schema([CompanionRecord.self, SessionMemoryRecord.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: configuration)
+        let store = PersistenceStore(modelContainer: container)
+        var persistence: (any WaykinPersistenceServing)?
+        if failCount {
+            persistence = CountReadFailure(store: try XCTUnwrap(store.makeGateway()))
+        }
         return WaykinAppModel(
-            persistenceStore: PersistenceStore(modelContainer: container),
+            persistenceStore: store,
+            persistence: persistence,
             audioPlayer: audio ?? ReceiptAudioSpy(),
             movementEngine: MovementEngine(
                 clock: clock,
@@ -471,4 +561,29 @@ private struct IntegrationAssetLocator: AudioAssetLocating {
 
 private extension Array {
     var single: Element? { count == 1 ? first : nil }
+}
+
+/// Forward every operation to SwiftData except the optional diagnostic read.
+private struct CountReadFailure: WaykinPersistenceServing {
+    let store: any WaykinPersistenceServing
+    var availability: PersistenceAvailability { get async { await store.availability } }
+    var storeURL: URL? { get async { await store.storeURL } }
+    func memoryCount() async throws -> Int { throw PersistenceError.unavailable }
+    func loadCanonicalCompanion() async throws -> Companion? { try await store.loadCanonicalCompanion() }
+    func saveCompanion(_ companion: Companion) async throws { try await store.saveCompanion(companion) }
+    func saveMemory(_ memory: SessionMemory) async throws -> PersistenceWriteReceipt {
+        try await store.saveMemory(memory)
+    }
+    func memory(for sessionID: UUID) async throws -> SessionMemory? { try await store.memory(for: sessionID) }
+    func recentMemories(limit: Int) async throws -> [SessionMemory] { try await store.recentMemories(limit: limit) }
+    func saveCompletedSession(_ session: CompletedSession, companion: Companion) async throws -> PersistenceWriteReceipt {
+        try await store.saveCompletedSession(session, companion: companion)
+    }
+    func completedSession(for sessionID: UUID) async throws -> CompletedSession? {
+        try await store.completedSession(for: sessionID)
+    }
+    func recentCompletedSessions(limit: Int) async throws -> [CompletedSession] {
+        try await store.recentCompletedSessions(limit: limit)
+    }
+    func resetDemoData() async throws { try await store.resetDemoData() }
 }

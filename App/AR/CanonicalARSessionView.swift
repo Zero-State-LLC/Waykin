@@ -96,6 +96,7 @@ final class CanonicalARSessionRuntime {
         sessionCoordinator.onCapabilityStateChange = { [weak self] state in
             self?.capabilityState = state
         }
+        capabilityState = sessionCoordinator.capabilityState
         commandHandlerOwner = appModel.attachARWorldCommandHandler { [weak self] commands in
             self?.receive(commands)
         }
@@ -271,6 +272,7 @@ struct CanonicalARSessionView: View {
     var liraSkin: LiraSkin = .dawn
     var escortMode: LiraEscortMode = .follow
     /// Mirrored walk controls (#126) so Pause/End stay reachable without leaving AR.
+    var isPreview: Bool = false
     var isPaused: Bool = false
     var onPause: (() -> Void)?
     var onResume: (() -> Void)?
@@ -287,6 +289,11 @@ struct CanonicalARSessionView: View {
 
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
+                    if isPreview {
+                        Text("Demo Walk")
+                            .font(.headline)
+                            .accessibilityIdentifier("waykin.ar.preview")
+                    }
                     // Developer diagnostics HUD — hidden in normal sessions, shown for
                     // operators (-WAYKIN_OPERATOR_DEBUG) and UI tests (-WAYKIN_UI_TESTING).
                     if ARDiagnosticsHUDFeature.isEnabled {
@@ -328,6 +335,24 @@ struct CanonicalARSessionView: View {
 
                 Spacer()
 
+                if runtime.capabilityState == .unsupported || runtime.capabilityState == .cameraDenied {
+                    VStack(spacing: 12) {
+                        Text(runtime.capabilityState == .cameraDenied
+                            ? "Camera access is off. Your walk can continue."
+                            : "AR is unavailable here. Your walk can continue.")
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Return to Lira on screen") { dismiss() }
+                            .buttonStyle(.borderedProminent)
+                            .tint(theme.guide)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("waykin.ar.returnToWalk")
+                    }
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                    .padding()
+                    Spacer()
+                }
                 // Bottom mirrored session controls (#126).
                 if onPause != nil || onResume != nil || onEnd != nil {
                     HStack(spacing: 12) {

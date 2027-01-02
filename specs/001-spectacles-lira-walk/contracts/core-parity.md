@@ -20,11 +20,25 @@
 
 ## Consuming vectors (TypeScript)
 
-- `test/parity.test.ts` walks `Tests/Vectors/**/*.json` and validates each file against the schema.
-- For each file, the test does the following:
+- `test/parity.test.ts` reads the seed-event family. Separate read-only
+  `companionParity`, `movementParity`, `experienceParity` and `demoParity`
+  tests validate and replay their family schemas. `vectorInventory.test.ts`
+  requires all six families; missing fixtures fail rather than skip.
+- For each seed-event file, the test does the following:
   1. Constructs the configuration and generator from `seed`.
   2. Checks `rngStream` against a fresh RNG.
   3. Replays `steps` in order and asserts `expected` exactly.
+
+Other families replay companion commands/presentations, sequential movement
+integrity inputs, walk updates, finish/identity cases and demo control frames.
+The demo projection excludes generated IDs and event wall-clock fields;
+gameplay measurements and state decisions remain compared. Authored exporters
+and replay readers alone do not establish parity: actual Swift generation,
+freshness and successful replay are required. The failure in
+[the October report](../../../docs/design/receipts/CORE_PORT_20261013_LIVE_PARITY.md) describes the
+superseded geometry. [ADR-0005](../../../docs/decisions/ADR-0005-shared-walks.md)
+adopts one ordered WGS84 inverse for both targets.
+
 
 ## Parity rules
 
@@ -40,7 +54,7 @@
 10. **State update**: Update state only on emit: `lastGeneratedAtElapsed = elapsed` and `lastFiredAtElapsedByKind[kind] = elapsed`.
 11. **Event**: `intensity = max(state.energy, state.pressure)` compares exactly as doubles. `debugLabel = kind`.
 12. **Clamp**: `clamped01` maps non-finite values to 0 and then applies `min(1, max(0, x))`.
-13. **Floating point**: Comparisons use IEEE 754 doubles in both languages. Don't apply epsilon or rounding.
+13. **Floating point**. Preserve double precision and operation ordering on both targets. Require exact agreement on the full result, including speed and distance (D-100). Compare Swift debug and optimized exports. A mismatch blocks the port. Retain legacy records as originally measured.
 
 ## Isolation
 

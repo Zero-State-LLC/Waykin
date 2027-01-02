@@ -1,4 +1,3 @@
-import CoreLocation
 import Foundation
 
 public struct MovementIntegrityConfiguration: Equatable, Sendable {
@@ -289,7 +288,6 @@ public struct MovementIntegrityProcessor: Sendable {
     }
 
     private func distanceMeters(from lhs: LocationSample, to rhs: LocationSample) -> Double {
-        CLLocation(latitude: lhs.latitude, longitude: lhs.longitude)
-            .distance(from: CLLocation(latitude: rhs.latitude, longitude: rhs.longitude))
+        PortableGeodesic.distance(lhs.latitude, lhs.longitude, rhs.latitude, rhs.longitude)
     }
 }

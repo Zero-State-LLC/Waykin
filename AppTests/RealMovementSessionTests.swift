@@ -61,7 +61,7 @@ final class RealMovementSessionTests: XCTestCase {
         model.attachARWorldCommandHandler { deliveredBatches.append($0) }
         model.startRealCompanionWalk()
         audio.handledCues.removeAll()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         let pointsBefore = model.movementEngine.currentSession?.routePoints.count
         let commandBatchCountBeforeRejection = deliveredBatches.count
@@ -78,7 +78,7 @@ final class RealMovementSessionTests: XCTestCase {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeModel(provider: provider)
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
         let distanceBeforeBackground = model.movementEngine.currentSession?.distanceMeters
@@ -122,6 +122,9 @@ final class RealMovementSessionTests: XCTestCase {
         model.startRealCompanionWalk()
         audio.stopCalls = 0
         let startingBond = model.companion.bondLevel
+        let now = provider.now
+        provider.emit(sample(at: now))
+        provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
 
         model.endRealSession()
         model.endRealSession()
@@ -137,6 +140,64 @@ final class RealMovementSessionTests: XCTestCase {
         XCTAssertEqual(deliveredBatches.last, [.clearSession])
     }
 
+    func testNoFixAnchorStationaryAndRejectedMovementLeaveNoHistory() async throws {
+        for count in 0...4 {
+            let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
+            let model = try makeModel(provider: provider)
+            let initial = model.companion.bondLevel
+            model.startRealCompanionWalk()
+            let now = provider.now
+            let samples = [
+                sample(at: now),
+                sample(at: now.addingTimeInterval(1), speed: 0),
+                sample(at: now.addingTimeInterval(2), northMeters: 100, speed: 1),
+                sample(at: now.addingTimeInterval(3), northMeters: 0.3, speed: 1)
+            ]
+            for fix in samples.prefix(count) { provider.emit(fix) }
+            model.endRealSession()
+            await model.waitForPendingPersistence()
+            XCTAssertEqual(model.lastSummary?.bondDelta, 0)
+            XCTAssertEqual(model.companion.bondLevel, initial)
+            XCTAssertEqual(model.persistenceMemoryCount, 0)
+            XCTAssertEqual(try model.persistenceStore.memoryCount(), 0)
+            XCTAssertEqual(model.walkEnding, .noMovement)
+        }
+    }
+
+    func testLateProviderFailureDoesNotStopPreviewOrAdvanceRealWalk() throws {
+        let provider = FakeRealLocationProvider(status: .denied)
+        let model = try makeModel(provider: provider)
+        model.startRealCompanionWalk()
+        model.startDemo(.calmDayWalk)
+        let session = try XCTUnwrap(model.movementEngine.currentSession)
+        provider.emitSignal(.failed("stale"))
+        provider.emitAuthorization(.authorizedWhenInUse)
+        model.startRealCompanionWalk()
+        model.advanceDemo()
+        XCTAssertEqual(model.movementEngine.currentSession?.id, session.id)
+        XCTAssertEqual(model.demoController.tickIndex, 1)
+        XCTAssertEqual(provider.startCount, 0)
+    }
+
+    func testFailedCommitNeverPromotesProvisionalBond() async throws {
+        let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
+        let model = try makeModel(provider: provider, persistence: FailingPersistenceRepository())
+        let initial = model.companion.bondLevel
+        model.startRealCompanionWalk()
+        let now = provider.now
+        provider.emit(sample(at: now))
+        provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 3, speed: 1.5))
+        model.endRealSession()
+        XCTAssertEqual(model.companion.bondLevel, initial)
+        XCTAssertEqual(model.lastSummary?.bondDelta, 0)
+        await model.waitForPendingPersistence()
+        XCTAssertEqual(model.companion.bondLevel, initial)
+        XCTAssertNil(model.companion.lastSessionID)
+        XCTAssertEqual(model.lastSummary?.bondDelta, 0)
+        XCTAssertEqual(model.walkEnding, .unsaved)
+        XCTAssertEqual(try model.persistenceStore.memoryCount(), 0)
+    }
+
     func testAcceptedRealWalkSamplesAdvancePathProgress() throws {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeModel(provider: provider)
@@ -144,7 +205,7 @@ final class RealMovementSessionTests: XCTestCase {
         XCTAssertEqual(model.pathProgress.relation, .establishing)
 
         // Keep sample timestamps within maximumSampleAge (15s).
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
         provider.emit(sample(at: now.addingTimeInterval(4), northMeters: 4, speed: 1))
@@ -164,7 +225,7 @@ final class RealMovementSessionTests: XCTestCase {
         let provider = FakeRealLocationProvider(status: .authorizedWhenInUse)
         let model = try makeModel(provider: provider)
         model.startRealCompanionWalk()
-        let now = Date().addingTimeInterval(-10)
+        let now = provider.now
         // Establish an accepted path first.
         provider.emit(sample(at: now))
         provider.emit(sample(at: now.addingTimeInterval(2), northMeters: 2, speed: 1))
@@ -209,25 +270,47 @@ final class RealMovementSessionTests: XCTestCase {
         XCTAssertEqual(model.activityEnrichment.stepVolumeAvailability, .present)
         XCTAssertGreaterThan(health.refreshCount, 0)
         XCTAssertGreaterThan(model.activePresencePresentation.energyHint, 0)
+        model.endRealSession()
+        model.returnHome()
+        model.startRealCompanionWalk()
+        model.endRealSession()
+        XCTAssertNil(model.lastSummary?.activityCadenceBand)
+    }
+
+    func testRecallUsesTheNewestEligibleRealMomentOnly() {
+        func row(_ text: String, mode: String? = SharedWalk.scenarioID, distance: Double = 3) -> SessionMemoryRecord {
+            SessionMemoryRecord(sessionID: UUID(), scenarioID: mode, text: text, completedAt: Date(), distanceMeters: distance)
+        }
+        let ignored = [row("preview", mode: "calm_day_walk"), row("empty", distance: 0), row("legacy", mode: nil)]
+        XCTAssertNil(SharedWalk.recalledMemory(in: ignored))
+        let latest = SharedWalk.memory(for: [.pursuitFades, .quietInterval])
+        XCTAssertEqual(latest, "As the presence faded, Lira moved ahead.")
+        XCTAssertEqual(SharedWalk.recalledMemory(in: ignored + [row(latest), row("older")]), latest)
+        XCTAssertEqual(SharedWalk.memory(for: [.quietInterval]), SharedWalk.memory(for: []))
+        XCTAssertNotEqual(SharedWalk.memory(for: [.companionDrawsNear]), SharedWalk.memory(for: []))
     }
 
     private func makeModel(
         provider: FakeRealLocationProvider,
         audio: RealAudioSpy? = nil,
-        health: (any HealthMetricsProviding)? = nil
+        health: (any HealthMetricsProviding)? = nil,
+        persistence: (any WaykinPersistenceServing)? = nil
     ) throws -> WaykinAppModel {
         let schema = Schema([CompanionRecord.self, SessionMemoryRecord.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: configuration)
         return WaykinAppModel(
             persistenceStore: PersistenceStore(modelContainer: container),
+            persistence: persistence,
             audioPlayer: audio ?? RealAudioSpy(),
             movementEngine: MovementEngine(
+                clock: provider,
                 integrityConfiguration: MovementIntegrityConfiguration(speedWindowSize: 1)
             ),
             realLocationProvider: provider,
             healthMetricsProvider: health ?? NullHealthMetricsProvider(),
-            fieldTestReceiptStore: nil
+            fieldTestReceiptStore: nil,
+            fieldTestNow: { provider.now }
         )
     }
 
@@ -247,7 +330,8 @@ final class RealMovementSessionTests: XCTestCase {
     }
 }
 
-final class FakeRealLocationProvider: RealLocationProviding {
+final class FakeRealLocationProvider: RealLocationProviding, ClockProviding {
+    var now = Date()
     var onLocationSample: ((LocationSample) -> Void)?
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
     var onSignalStateChange: ((LiveLocationSignalState) -> Void)?
@@ -272,6 +356,7 @@ final class FakeRealLocationProvider: RealLocationProviding {
     }
 
     func emit(_ sample: LocationSample) {
+        now = max(now, sample.timestamp)
         onLocationSample?(sample)
     }
 

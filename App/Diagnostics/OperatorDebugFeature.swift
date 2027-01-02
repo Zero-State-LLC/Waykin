@@ -6,7 +6,17 @@ import Foundation
 enum OperatorDebugFeature {
     static let processArgument = "-WAYKIN_OPERATOR_DEBUG"
 
+    private static var isProductCapture: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-WAYKIN_UI_TESTING") && args.contains("-WAYKIN_PRODUCT_CAPTURE")
+    }
+
+    static var showsTestDiagnostics: Bool {
+        ProcessInfo.processInfo.arguments.contains("-WAYKIN_UI_TESTING") && !isProductCapture
+    }
+
     static var isEnabled: Bool {
+        guard !isProductCapture else { return false }
         #if DEBUG
         return true
         #else
@@ -20,13 +30,8 @@ enum OperatorDebugFeature {
 /// Gates the in-session AR diagnostics HUD (the capability / Lira / LOD / mesh /
 /// motion / continuity text strip drawn over the live camera).
 ///
-/// Hidden by default — including in DEBUG sideload builds — so a real field session
-/// shows only the camera and the real controls (close / pause / end). Unlike
-/// ``OperatorDebugFeature`` this is *not* on-by-default under DEBUG, because the
-/// developer-facing HUD reads as unusable "gobbledygook" over the camera in normal use.
-///
-/// Opt in with `-WAYKIN_OPERATOR_DEBUG`. It is always enabled under
-/// `-WAYKIN_UI_TESTING` so UI tests can still read `waykin.ar.canonical.*` identifiers.
+/// Uses the same opt-ins as the operator strip. The screenshot matrix
+/// explicitly requests the production layout with no diagnostic labels.
 enum ARDiagnosticsHUDFeature {
     static var isEnabled: Bool {
         // Follows the operator strip: on in DEBUG / sideloaded dev builds where the AR

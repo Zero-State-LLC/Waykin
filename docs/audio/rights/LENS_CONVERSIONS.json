@@ -1,0 +1,59 @@
+{
+  "generated_by": "scripts/lens/audio.py",
+  "files": [
+    {
+      "source": "App/Resources/Audio/bond_motif.wav",
+      "source_sha256": "aff760007f0e279efa3608365a71101512b5135b2d626d0ec00ab478cd9a2b23",
+      "output": "spectacles/WaykinLens/Assets/Audio/bond_motif.wav",
+      "output_sha256": "759222bdc2b4ecbf2ab87a162045d8308da50b386cdb6828b293b3bc1e3650fc"
+    },
+    {
+      "source": "App/Resources/Audio/companion_ahead.wav",
+      "source_sha256": "3358fd7f1945c3fd73dc0c3dada06bc7d5f38b68be63a2d2685cd3297b556c9d",
+      "output": "spectacles/WaykinLens/Assets/Audio/companion_ahead.wav",
+      "output_sha256": "8ced163afd54fd5cdacf5b4469bd20d59a07ce956f9df3978d9facb3afde4473"
+    },
+    {
+      "source": "App/Resources/Audio/companion_near.wav",
+      "source_sha256": "c7a5035763e3f2f152edb2cca05eee1d418c2822d21968e8b6a0cb718ba3d1a3",
+      "output": "spectacles/WaykinLens/Assets/Audio/companion_near.wav",
+      "output_sha256": "f7e3bc22de92f1cc3ec4f2f06f8fe1b0a1f159192d2c33e39cc0a364cbabe4d5"
+    },
+    {
+      "source": "App/Resources/Audio/distant_presence.wav",
+      "source_sha256": "47f4463da8c3c87a7484210b5e2396bfcc54918d10881d40390eb2f86d516118",
+      "output": "spectacles/WaykinLens/Assets/Audio/distant_presence.wav",
+      "output_sha256": "e125e251199c5f9b2883273807fee8739d6d90485d1ae8d5652020c50959df4c"
+    },
+    {
+      "source": "App/Resources/Audio/lira_bond_milestone.wav",
+      "source_sha256": "3f7f40b051bdd23f31c662feba4b34bc115d9d30f3cee1309da7f4659d813daf",
+      "output": "spectacles/WaykinLens/Assets/Audio/lira_bond_milestone.wav",
+      "output_sha256": "896012a27d1aea37f90b8132508d6785bb276393796c9375131ba4046eb77c37"
+    },
+    {
+      "source": "App/Resources/Audio/lira_spawn_theme.wav",
+      "source_sha256": "579d2aa9a3470aceb82655aead8453bb9697d29dceee55415ad8b4ffa26b2cff",
+      "output": "spectacles/WaykinLens/Assets/Audio/lira_spawn_theme.wav",
+      "output_sha256": "f9f4bc7222f5225299193a11433a7fb063bd5e5e1ab40ed1174d844b3454e013"
+    },
+    {
+      "source": "App/Resources/Audio/pursuit_pressure.wav",
+      "source_sha256": "ca388fa0bc7f9caaccd1c3646051837c8530b5adec4c9c448f7b06b1f4970c22",
+      "output": "spectacles/WaykinLens/Assets/Audio/pursuit_pressure.wav",
+      "output_sha256": "3007c47ea290bba79b2ec41eef28dcdd8030b9da3378762fd2868413899f2af7"
+    },
+    {
+      "source": "App/Resources/Audio/pursuit_release.wav",
+      "source_sha256": "82db0a9a21333f0ad26a44a86a4e2f86baa2e43d42e694ddcf19eef0a26c4b7f",
+      "output": "spectacles/WaykinLens/Assets/Audio/pursuit_release.wav",
+      "output_sha256": "89f75ff9a00c7d308354a1201caa42e01980a3e0cca0da4a3bd4c09bea501776"
+    },
+    {
+      "source": "App/Resources/Audio/quiet_shift.wav",
+      "source_sha256": "407643bd8e56c7b4fe652abef93fed89c2fa7c3329a7a0739c02aa70a309c6d6",
+      "output": "spectacles/WaykinLens/Assets/Audio/quiet_shift.wav",
+      "output_sha256": "a9d6c354e24796acbaa2263f018400c1396f6e036737c99d1ff46c7759b4a45b"
+    }
+  ]
+}

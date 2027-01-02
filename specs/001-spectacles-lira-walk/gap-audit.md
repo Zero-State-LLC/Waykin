@@ -238,7 +238,7 @@ Notes on the counts:
 | GAP-GPS-02 | Duplicate fixes | SNAP | Ignore if timestamp == last | location doc example | behavior-spec §GPS |
 | GAP-GPS-03 | Integrity gates | SOURCE | All CONST-12 gates; reject reasons as enum | `MovementIntegrity.swift:135-234` | behavior-spec §Movement |
 | GAP-GPS-04 | Heading | SNAP | Not used (calibration lag after OS update) | location doc "Known Limitations" | behavior-spec §GPS |
-| GAP-GPS-05 | Distance formula | DECISION | Haversine, R = 6 371 008.8 m; tolerance ±0.05 m | `MovementIntegrity.swift:291-294` → D-100 | behavior-spec §GPS |
+| GAP-GPS-05 | Distance formula | DECISION | Shared WGS84 inverse with exact replay | ADR-0005, revised D-100 | behavior-spec §GPS |
 | GAP-GPS-06 | On-device accuracy distribution | NC | Keep the 30 m gate | NC-01 | decisions.md |
 | GAP-GPS-07 | Reported speed | DECISION | Pass NaN → distance/time fallback | `MovementIntegrity.swift:186-194` → D-039 | behavior-spec §GPS |
 | GAP-GPS-08 | Indoor/no internet | SOURCE | Demo Walk offered | spec.md edge cases; `WaykinApp.swift:934-940` | behavior-spec §GPS |

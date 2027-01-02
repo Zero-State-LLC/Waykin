@@ -6,14 +6,14 @@
  * evaluateTraced() for the observable surface used by parity tests.
  */
 
-import { type U64, U64_ZERO as ZERO, U64_ONE as ONE, checkedAdd, cmp, eq, mod, parseU64, toDecimal } from "./uint64.js";
-import { SeededRandomNumberGenerator, type RngLike } from "./rng.js";
+import { type U64, U64_ZERO as ZERO, U64_ONE as ONE, checkedAdd, cmp, eq, mod, parseU64, toDecimal } from "./uint64";
+import { SeededRandomNumberGenerator, type RngLike } from "./rng";
 import {
   clamped01,
   finiteOrZero,
   type WorldEventKind,
   type WorldState,
-} from "./worldState.js";
+} from "./worldState";
 
 const DEFAULT_COOLDOWN = 20;
 const DEFAULT_WEIGHT: U64 = ONE;

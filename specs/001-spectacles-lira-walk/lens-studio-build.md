@@ -1,5 +1,7 @@
 # Lens Studio build spec: Lira Walks With You
 
+> **Shared walks amendment · #30**  For the [standalone project](../../spectacles/WaykinLens/README.md), [ADR-0006](../../docs/decisions/ADR-0006-standalone-lens.md) takes precedence over the earlier package, hierarchy, Demo, Bond and checkpoint rules below. A saved walk needs one accepted segment adding distance. Eligible walks add one Bond point. Practice leaves both Bond and the journal alone. See the [build record](../../docs/design/receipts/LENS_STANDALONE_REVIEW.md) for current evidence and remaining editor and device checks.
+
 Doc letter **L**. This is an executable checklist. The primary executor is an agent that drives Lens Studio through its MCP server on Danny's Mac. A human can follow the "Human" path for every step.
 
 Steps are numbered `LSB-NNN`. Run them in order. A step is done only when its **Verify** line passes. Every step ends in one of two ways: PASS, or STOP with a filed defect. Do not skip steps and do not reorder them.
@@ -17,6 +19,17 @@ The authoritative inputs are `spec.md`, `plan.md`, `data-model.md`, and `contrac
 ---
 
 ## 0. Prerequisites
+
+**Target amendment, 2026-10-13 (accepted D-325):** Execute this checklist for
+**SPECS 27**. The historical 2024 pins in the table below are superseded for
+this build: LSB-001 requires **5.24.1.26100516**; LSB-003/004 use the checked-in
+SIK/SUIK artifacts, each descriptor **2.0.0** (SIK runtime banner **0.18.0**).
+The separate SUIK release identity remains `NOT_COMPUTABLE`. LSB-002 must record
+the actual paired SPECS 27 OS and establish compatibility; the old OS minimum
+is not evidence for the new device. LSB-010 uses the SPECS base template and
+LSB-011 verifies the **SPECS 27** Preview header. All other acceptance gates
+remain in force. Historical source links below are not proof of SPECS 27 API
+or hardware behavior.
 
 | Id | Item | Value | Source |
 |---|---|---|---|
@@ -167,6 +180,37 @@ The core module is `Assets/Scripts/core/index.ts`. Lens scripts import only from
 | `CanonicalCompanionIdentity.defaultCompanion` (bond 12) | `Sources/WaykinCore/Persistence/PersistenceStore.swift:37-51` | StorageAdapter |
 
 ### 3.2 Lens script files
+
+**Core port signature note (#23, #30, T044 reviewed in draft #31)**. The
+TypeScript boundary is present and exercised by
+`packages/waykin-core-ts/test/publicSurface.test.ts`. This is compilation and
+composition evidence, not completed Swift parity or an attached Lens runtime.
+
+- Construct `MovementEngine(now, newID, configuration?)` with adapter-owned
+  functions. Time values are seconds in one consistent clock domain.
+- Construct `DemoSessionController(movementEngine, { now, newID })`. The
+  controller has no scheduler; `advanceOneTick()` advances one simulated tick.
+  `runToEnd()` does not end the session and returns without advancing while
+  paused (#25). Call `end()` to obtain `{ session, result, summary }`.
+- Build context with `makeExperienceContext({ timeOfDay, activity, bondLevel,
+  eventSeed, activityEnergyHint })`; only timeOfDay and activity are required.
+  `eventSeed` is a two-word `U64`, constructed with `parseU64(decimalString)`.
+  `start(context)`, `update(state, movement, context)` and
+  `finish(state, session)` belong to `CompanionWalkExperience`.
+- Swift's overloaded runtime `apply` methods are `applyCommand(command)` and
+  `applyEvent(event)` in TypeScript. `arBehaviorString` takes one object with
+  `state`, optional `event` kind, `pursuitState`, `pathRelation` and
+  `pathIntegrityPressure`.
+- `AudioExperienceLayer.map(event)`,
+  `cueForARPresentationTransition(previous, next, elapsed, lastAudioElapsed,
+  intensity?)` and `momentCue(moment, intensity?)` are static. Stateful
+  `cue(event, now)` and `endSession()` belong to an instance.
+- `PathProgressEngine` exposes `reset(isDemo)`, `recordAccepted(snapshot)`,
+  `recordRejected()` and a copied `snapshot`. `PathAudioCoupling.cue(previous,
+  next, pursuitState, elapsed?, lastPathAudioElapsed?)` is static.
+- Identity creation returns a plain value. Applying Bond and persisting a
+  completed result remain adapter responsibilities; none of these APIs writes
+  persistent storage.
 
 All files live under `spectacles/WaykinLens/Assets/Scripts/`. Each is a `@component export class <Name> extends BaseScriptComponent`, as in the SIK and location doc examples.
 
@@ -404,7 +448,7 @@ The states are `idle → intro → permissions → safety → (demo | walk) acti
 | summary | Btn_Done | intro | |
 | summary | Btn_Replay | memories | Show MemoriesPanel; replay from Memories (PRS-073). |
 
-Bond delta rules: userStop always gives `+1`; non-user ends follow D-109 (≥ 60 s). Demo uses `result.bondDelta` (`:817`). Behavior-spec overrides this per D-324.
+For the updated product policy see [ADR-0005](../../docs/decisions/ADR-0005-shared-walks.md). The future Lens adapter awards +1 after a committed real walk with accepted moving distance. Preview results are hypothetical. Do not persist them or credit a stationary start. Lens storage and its field checks remain separate work.
 
 At 15:00 and 20:00 of active time, HUD line 2 shows the BEH-031 copy for 4000 ms (D-107; rendered per D-216). At 30:00 the walk auto-ends and leads to the summary.
 

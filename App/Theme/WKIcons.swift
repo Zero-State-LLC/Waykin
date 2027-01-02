@@ -139,14 +139,15 @@ private extension WKIcon {
             }
         case .settings:
             WKIconCanvas { path in
-                path.addEllipse(in: CGRect(x: 9.5, y: 9.5, width: 5, height: 5))
-                for angle in stride(from: 0.0, to: 360.0, by: 45.0) {
-                    let rad = angle * .pi / 180
-                    let inner = CGPoint(x: 12 + cos(rad) * 5.2, y: 12 + sin(rad) * 5.2)
-                    let outer = CGPoint(x: 12 + cos(rad) * 8.2, y: 12 + sin(rad) * 8.2)
-                    path.move(to: inner)
-                    path.addLine(to: outer)
+                path.addEllipse(in: CGRect(x: 9, y: 9, width: 6, height: 6))
+                // Joined teeth keep the settings control distinct from a sun.
+                for step in 0..<32 {
+                    let angle = (Double(step) - 0.5) * .pi / 16
+                    let radius = step % 4 < 2 ? 9.5 : 7.25
+                    let point = CGPoint(x: 12 + cos(angle) * radius, y: 12 + sin(angle) * radius)
+                    if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
                 }
+                path.closeSubpath()
             }
         case .pause:
             WKIconCanvas { path in
