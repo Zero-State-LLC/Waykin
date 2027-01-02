@@ -35,6 +35,7 @@ function phrase(s: Session) {
       }[s.runtime.state] }[s.path.snapshot.relation];
 }
 function status(s: Session) {
+  if (s.lowBattery) return "Battery low. Your walk will end soon.";
   if (s.interrupted) return "Walk paused while the Lens was away.";
   if (s.weak) return "GPS weak";
   if (!s.placement.visible) return "Looking for the ground";
@@ -50,10 +51,25 @@ export interface Panel {
   name: PanelName; title: string; body: string; footer: string; buttons: [string, () => void][];
 }
 export class Panels {
+  private lastStart = "";
+  private lastPhrase = "";
+  private changedAt = 0;
+  private headline() {
+    const s = this.session;
+    const next = phrase(s);
+    if (s.started !== this.lastStart || s.elapsed < this.changedAt ||
+        (this.lastPhrase !== next && s.elapsed - this.changedAt >= 4)) {
+      this.lastStart = s.started;
+      this.lastPhrase = next;
+      this.changedAt = s.elapsed;
+    }
+    return this.lastPhrase;
+  }
   private page = 0;
   private debug = false;
   private memories = false;
   private memory = 0;
+  private logPage = 0;
   private taps: number[] = [];
   private demoFirst = false;
   constructor(private session: Session) {}
@@ -87,7 +103,7 @@ export class Panels {
         ? "No movement recorded. Nothing saved." : "");
       const end = { demoComplete: "", userStop: "", timeLimit: "Lira walked you home.",
         locationLost: "Location became unavailable. The walk was stopped safely.",
-        power: "Spectacles needed to cool down." + (saved ? " Your walk is saved." : ""),
+        power: "Lira stopped to save power." + (saved ? " Your walk is saved." : ""),
         interrupted: "Your last walk ended unexpectedly." }[reason];
       const close = c.pursuit === "fading" ? "The presence faded." : c.pursuit === "inactive" && c.eventKinds.length
         ? "The path remembers." : "Lira stayed with you.";
@@ -99,12 +115,20 @@ export class Panels {
     }
     if (s.waiting) return panel("Error", "Searching GPS", "Finding a starting point for your walk.", "",
       ["Cancel", () => s.cancel()], ["Demo Walk", () => { s.cancel(); s.begin(true); }]);
-    if (s.active || s.paused) return panel("Hud", phrase(s), status(s),
+    if (s.active || s.paused) return panel("Hud", this.headline(), status(s),
       (s.isDemo ? "Demo · " : "") + formatTime(s.elapsed) + " · " + Math.floor(s.distance) + " m" + (s.paused ? " · Paused" : ""),
       s.paused ? ["Resume", () => s.resume()] : ["Pause", () => s.pause()], ["End", () => s.stop()]);
     if (s.error) return panel("Error", "Location", s.error, "", ["Try again", () => s.begin(false)], demo, back);
-    if (this.debug) return panel("Debug", "Walk diagnostics", "Accepted " + s.stats.accepted + " · Rejected " +
-      s.stats.rejected + "\nReplants " + s.placement.replants + " · Slowdowns " + s.power.count, VERSION, back);
+    if (this.debug) {
+      const size = Math.max(1, Math.ceil(s.recent.length / 5));
+      const log = s.recent.slice(this.logPage * 5, this.logPage * 5 + 5).join("\n");
+      return panel("Debug", "Walk diagnostics", [
+        "Seed 42    " + Math.round(s.fps) + " FPS    " + s.lastDisposition,
+        "Accepted " + s.stats.accepted + " · Rejected " + s.stats.rejected,
+        "Replants " + s.placement.replants + " · Slowdowns " + s.power.count, log
+      ].join("\n"), VERSION + "   " + (this.logPage + 1) + " of " + size,
+      ["Next page", () => this.logPage = (this.logPage + 1) % size], ["Back", () => { this.logPage = 0; this.debug = false; }]);
+    }
     if (this.memories) {
       const entries = p.memories.filter(m => m.mode === "walk" && m.distanceMeters > 0);
       const item = entries[this.memory];

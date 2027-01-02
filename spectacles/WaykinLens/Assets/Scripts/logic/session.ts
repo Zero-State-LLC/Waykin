@@ -1,9 +1,11 @@
 import {
   AudioExperienceLayer, CompanionPresentationMatrix, CompanionRuntime, CompanionWalkExperience,
+  SeededRandomNumberGenerator, parseU64, toDecimal,
   DemoSessionController, MovementEngine, MovementIntegrityProcessor, PathAudioCoupling,
   PathProgressEngine, WalkPathCopy, makeExperienceContext, type ARBehaviorString, type AudioCue,
   type LocationSample, type MovementSampleDiagnostic, type WorldEventKind
 } from "../core/index";
+import { BatteryGuard, type BatteryReading } from "./batteryGuard";
 import { Journal, type Store, type Checkpoint, type End } from "./storage";
 import { Mixer, PowerGuard, Placement, Pose, type Sound } from "./feedback";
 
@@ -12,6 +14,7 @@ type State = "onboarding" | "home" | "requestingLocation" | "acquiringFix" | "wa
 export type Fix = Omit<LocationSample, "reportedSpeedMetersPerSecond">;
 export interface Ports {
   store: Store;
+  battery?(): BatteryReading | undefined;
   now(): number; // Unix seconds, for location age and recovery only
   locate(ok: (fix: Fix) => void, fail: (denied: boolean) => void): void;
   release(): void;
@@ -29,6 +32,24 @@ function counters() {
 export interface Result {
   checkpoint: Checkpoint; reason: End; saved: boolean; error: string;
 }
+/** SharedWalk.memory in the app owns this projection. The journal never requires a route. */
+export function remembered(events: WorldEventKind[]) {
+  if (events.includes("pursuitFades")) return "As the presence faded, Lira moved ahead.";
+  if (events.includes("bondMoment")) return "For a moment, you and Lira fell into the same rhythm.";
+  for (const event of events.slice().reverse()) {
+    switch (event) {
+      case "companionDrawsNear": return "Lira drew close and matched your stride.";
+      case "companionMovesAhead": return "Lira took a few steps ahead of you.";
+      case "companionObserves": return "Lira paused to listen as you walked.";
+      case "distantPresence":
+      case "pursuitBegins":
+      case "pursuitIntensifies": return "Lira noticed a distant presence on your walk.";
+      case "familiarPlaceStirs": return "For a moment, the path felt familiar to Lira.";
+    }
+  }
+  return "It was a quiet walk. Lira stayed beside you.";
+}
+
 export class Session {
   state: State;
   journal: Journal;
@@ -44,9 +65,19 @@ export class Session {
   pose = new Pose();
   placement = new Placement();
   power = new PowerGuard();
+  private battery = new BatteryGuard();
+  get lowBattery() { return this.battery.warning(this.clock); }
+  batteryChanged(reading?: BatteryReading) {
+    if (reading && (this.active || this.paused) && this.battery.update(reading, this.clock)) this.finish("power");
+  }
   path = new PathProgressEngine();
   stats = counters();
   interrupted = false;
+  fps = 0;
+  lastDisposition = "Waiting";
+  recent: string[] = [];
+  discoveryAt = -1;
+  private earliestFix = 0;
   private clock = 0;
   private nextTick = 0;
   private nextSave = 0;
@@ -96,6 +127,7 @@ export class Session {
     this.pose = new Pose();
     this.placement = new Placement();
     this.power = new PowerGuard();
+    this.battery = new BatteryGuard();
     this.stats = counters();
     this.path.reset(demo);
     this.lastAR = this.lastPath = this.lastPose = null;
@@ -115,14 +147,21 @@ export class Session {
       timeOfDay: demo ? "midday" : hour < 5 || hour >= 21 ? "night" : hour < 7 ? "dawn" :
         hour < 11 ? "morning" : hour < 17 ? "midday" : hour < 19 ? "goldenHour" : "twilight" });
     this.story = this.experience.start(this.context);
+    this.discoveryAt = -1;
+    this.recent = [];
+    this.lastDisposition = "Waiting";
     this.ports.log("WAYKIN_SEED 42");
     if (this.demo) {
       this.started = iso(now());
+      const probe = new SeededRandomNumberGenerator(parseU64("42"));
+      this.ports.log("WAYKIN_RNG " + [0, 1, 2, 3].map(() => toDecimal(probe.next())).join(" "));
       this.demo.start("calmDayWalk");
       this.state = "demoActive";
       this.nextTick = 5;
+      this.batteryChanged(this.ports.battery?.());
     } else {
       this.state = "requestingLocation";
+      this.earliestFix = now();
       this.requestAt = this.nextPoll = this.clock;
       this.poll();
     }
@@ -152,7 +191,8 @@ export class Session {
     this.ports.locate(fix => {
       if (!consume()) return;
       if (this.waiting) this.state = "acquiringFix";
-      if (fix.timestamp === this.lastStamp) return;
+      // Callback generation and sample time are independent. The provider may return a cached fix.
+      if (fix.timestamp < this.earliestFix || fix.timestamp === this.lastStamp) return;
       this.lastStamp = fix.timestamp;
       this.lastPosition = this.clock;
       this.errors = 0;
@@ -163,7 +203,13 @@ export class Session {
       if (denied && this.waiting) this.cancel("Location access is required for a real walk. Demo Walk is still available.");
     });
   }
+  private record(label: string) {
+    this.recent.unshift(Math.floor(this.elapsed) + "s  " + label);
+    if (this.recent.length > 20) this.recent.pop();
+  }
   private count(d: MovementSampleDiagnostic) {
+    this.lastDisposition = d.disposition;
+    this.record(d.disposition);
     increment(this.stats.dispositions, d.disposition);
     increment(this.stats.accuracy, d.accuracyBucket);
     if (d.disposition === "accepted" || d.disposition === "awaitingFreshAnchor") {
@@ -180,6 +226,8 @@ export class Session {
       this.movement.startSession("walk", "companion_walk");
       this.movement.resumeSession();
       this.state = "walkActive";
+      this.batteryChanged(this.ports.battery?.());
+      if (!this.active) return;
       this.cue(AudioExperienceLayer.momentCue("spawn"));
       this.persist();
     }
@@ -223,6 +271,10 @@ export class Session {
   private present(previous: Checkpoint["pathRelation"], cue?: AudioCue) {
     const p = this.path.snapshot;
     if (this.event) {
+      this.record(this.event);
+      if (["distantPresence", "familiarPlaceStirs", "companionObserves"].includes(this.event)) {
+        this.discoveryAt = this.elapsed;
+      }
       increment(this.stats.events, this.event);
       if (this.stats.timeline.length < 200) this.stats.timeline.push([Math.floor(this.elapsed), this.event]);
     }
@@ -243,6 +295,7 @@ export class Session {
   frame(dt: number) {
     if (!Number.isFinite(dt) || dt <= 0) return;
     this.clock += dt;
+    if (dt < 1) this.fps = this.fps ? .92 * this.fps + .08 / dt : 1 / dt;
     if (this.waiting) {
       if (this.clock - this.requestAt + 1e-8 >= 30) this.cancel("No GPS fix yet. Try outside, or start Demo Walk.");
       else this.poll();
@@ -280,17 +333,20 @@ export class Session {
     else {
       this.movement.resumeSession();
       this.errors = 0;
+      this.earliestFix = this.ports.now();
       this.lastPosition = this.lastGood = this.nextPoll = this.clock;
     }
     this.state = this.demo ? "demoActive" : "walkActive";
     this.mixer.paused = false;
     this.ports.control("resume");
     this.persist();
+    this.batteryChanged(this.ports.battery?.());
   }
   private snapshot(): Checkpoint {
     const path = this.path.snapshot;
     const memory = this.experience.finish(this.story, { distanceMeters: this.distance }).memoryText;
-    const text = WalkPathCopy.appendingMemorySuffix(memory, path.relation);
+    const text = this.demo ? WalkPathCopy.appendingMemorySuffix(memory, path.relation)
+      : remembered(this.walk.eventHistory.map(x => x.kind));
     return { schemaVersion: 1, mode: this.demo ? "demo" : "walk", startedAt: this.started,
       writtenAt: iso(this.ports.now()), pausedSeconds: this.pausedSeconds, elapsed: this.elapsed,
       distanceMeters: this.distance, accumulatedBondProgress: this.walk.accumulatedBondProgress,
@@ -320,7 +376,7 @@ export class Session {
     const before = this.journal.profile.bondLevel;
     const real = cp.mode === "walk";
     const eligible = real && cp.distanceMeters > 0;
-    const text = cp.story || "Lira stayed beside you on your walk.";
+    const text = cp.story || remembered(cp.eventKinds);
     const saved = eligible && this.journal.finalize(cp, reason, text);
     const error = eligible && !saved ? this.journal.error : "";
     if (real && (!eligible || saved)) this.journal.clearCheckpoint();
@@ -339,6 +395,9 @@ export class Session {
     if (this.state !== "summary") return;
     this.ports.control("stop");
     this.demo = undefined;
-    this.state = "home";
+    if (this.result?.error && !this.journal.readOnly) {
+      this.journal.recovery = this.result.checkpoint;
+      this.state = "recoveryOffer";
+    } else this.state = "home";
   }
 }

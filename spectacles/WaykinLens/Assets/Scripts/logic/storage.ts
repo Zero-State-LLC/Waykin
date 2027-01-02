@@ -106,12 +106,13 @@ export class Journal {
   }
   save(change: Partial<Profile>): boolean {
     if (this.readOnly) return false;
+    const warning = this.error;
     let next = { ...this.profile, ...change };
     for (let attempt = 0; attempt < 3; ++attempt) {
       const raw = JSON.stringify(next);
       if (fits(raw) && this.put(keys.profile, raw)) {
         this.profile = next;
-        this.error = "";
+        this.error = warning === errors.corrupt && !change.memories ? warning : "";
         return true;
       }
       if (attempt === 0) this.remove(keys.receipt);

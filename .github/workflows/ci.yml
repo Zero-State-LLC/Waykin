@@ -59,10 +59,7 @@ jobs:
         run: npm test
 
       - name: Exercise standalone Lens, assets and scene bindings
-        run: |
-          export WAYKIN_LENS_BUILD="$RUNNER_TEMP/waykin-lens"
-          node packages/waykin-core-ts/node_modules/typescript/bin/tsc -p spectacles/tsconfig.check.json --outDir "$WAYKIN_LENS_BUILD"
-          node --test spectacles/tests/*.test.mjs
+        run: node scripts/lens/verify.mjs
 
       - name: Verify the Lens core copy is in sync
         run: bash scripts/sync_core_ts.sh --check

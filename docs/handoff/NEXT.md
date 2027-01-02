@@ -13,6 +13,9 @@ The current hand-off: latest review verdict and the next work order. Whoever fin
   change together. Check the exact revision and test results in the PR.
 - No merge, archive or release. Collect matched physical evidence for #13,
   upstream #41 and #247. Use the physical protocol and outdoor checklist.
-  SPECS 27 still needs the scene, adapters and Lens Studio and device checks.
+  The [SPECS scene](../../spectacles/WaykinLens/README.md) and adapters are
+  in the draft. Follow [ADR-0006](../decisions/ADR-0006-standalone-lens.md)
+  and the [Lens receipt](../design/receipts/LENS_STANDALONE_REVIEW.md)
+  for Preview and separate device checks.
 - The October reports and the previous collaboration snapshot are baseline
   evidence. Existing history and numerical thresholds remain unchanged.

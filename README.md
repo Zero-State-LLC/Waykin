@@ -37,7 +37,7 @@
 
 ## Shared walks
 
-Start with the [master design](docs/design/SHARED_WALKS_MASTER_DESIGN.md), [implementation spec](specs/002-shared-walks/spec.md) and [review status](docs/handoff/NEXT.md). iPhone leads. A real moving segment qualifies a walk. Demo and empty walks leave the journal and Bond untouched. The SPECS 27 core shares distance rules with Swift. Device readiness remains open.
+Start with the [master design](docs/design/SHARED_WALKS_MASTER_DESIGN.md), [implementation spec](specs/002-shared-walks/spec.md) and [review status](docs/handoff/NEXT.md). iPhone leads. A real moving segment qualifies a walk. Demo and empty walks leave the journal and Bond untouched. The [standalone SPECS Lens](spectacles/WaykinLens/README.md) shares distance and memory rules with Swift. Its journal stays on the glasses. See the [build record](docs/design/receipts/LENS_STANDALONE_REVIEW.md) for editor and hardware checks.
 
 ## Why Waykin?
 

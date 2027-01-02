@@ -1,5 +1,7 @@
 # Feature specification: Lira Walks With You (Snap Spectacles)
 
+> **Shared walks amendment · #30**  For the [standalone project](../../spectacles/WaykinLens/README.md), [ADR-0006](../../docs/decisions/ADR-0006-standalone-lens.md) takes precedence over the earlier package, hierarchy, Demo, Bond and checkpoint rules below. A saved walk needs one accepted segment adding distance. Eligible walks add one Bond point. Practice leaves both Bond and the journal alone. See the [build record](../../docs/design/receipts/LENS_STANDALONE_REVIEW.md) for current evidence and remaining editor and device checks.
+
 **Feature branch**: `001-spectacles-lira-walk`
 **Created**: 2026-10-11
 **Status**: Approved specification (D-/CF- decisions accepted in `decisions.md`; implementation and device acceptance remain open)

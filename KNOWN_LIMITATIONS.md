@@ -1,5 +1,7 @@
 # Waykin Known Limitations
 
+The [standalone SPECS project](spectacles/WaykinLens/README.md) uses a fallback plane 1.45 m below head height. Steps and uneven ground may cause visible drift. The [current receipt](docs/design/receipts/LENS_STANDALONE_REVIEW.md) separates source validation, editor checks and hardware measurements. A browser walkthrough uses simulated sensors.
+
 ## Observed Validated Surface
 
 - Package build and tests pass for the deterministic walking loop.

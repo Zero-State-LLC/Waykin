@@ -1,4 +1,8 @@
 # Lens Studio editor-local state — never commit any of this.
+# Per-window tool configuration and project-local editor cache stay off the review branch.
+.mcp.json
+.cursor/
+.claude/
 Cache/
 Workspaces/
 LocalStorage/
@@ -15,4 +19,4 @@ Thumbs.db
 #                                committed: CI runs `bash scripts/sync_core_ts.sh
 #                                --check` and diffs the committed copy against a
 #                                fresh render from packages/waykin-core-ts/src.
-#   Assets/Scripts/adapters/   — hand-written interfaces (committed).
+#   Assets/Scripts/adapters/   — native adapters (committed).

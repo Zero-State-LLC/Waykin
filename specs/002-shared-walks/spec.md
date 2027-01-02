@@ -8,6 +8,10 @@ A walker should return to something that actually happened with Lira. A preview,
 
 Let iPhone lead. Bring back one real moment on Home, make Demo a clearly marked preview, and allow a walker to stop without a penalty at any time. Share one deterministic distance model with the standalone SPECS 27 core.
 
+## Standalone scene amendment
+
+Deliver the [standalone project](../../spectacles/WaykinLens/README.md) with a world camera, Dawn rig, audio, onboarding, practice, live walk, pause, end, recovery, summary and memories. Verify scene references, actual asset budgets, the pure loop, platform interfaces and restart behavior. Use [ADR-0006](../../docs/decisions/ADR-0006-standalone-lens.md) for scope and the [build record](../../docs/design/receipts/LENS_STANDALONE_REVIEW.md) for the exact editor and hardware checks. A successful host replay cannot close a native Preview check.
+
 ## User Stories
 
 1. As a new walker, I want to meet Lira and see Begin Walk first so I know how to start.
@@ -52,7 +56,7 @@ Exercise public outcomes. Follow the existing controller and movement tests for 
 
 ## Out of Scope
 
-No merge, release, TestFlight upload, device claim, complete Lens scene or publishing pipeline. No other activity, account, network service, route archive, event retuning, AR anchoring rewrite or historical data migration.
+No merge, release, TestFlight upload, device claim or publishing pipeline. No other activity, account, network service, route archive, event retuning, AR anchoring rewrite or historical data migration.
 
 ## Further Notes
 

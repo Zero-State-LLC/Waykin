@@ -1,5 +1,7 @@
 # Lens Studio build spec: Lira Walks With You
 
+> **Shared walks amendment · #30**  For the [standalone project](../../spectacles/WaykinLens/README.md), [ADR-0006](../../docs/decisions/ADR-0006-standalone-lens.md) takes precedence over the earlier package, hierarchy, Demo, Bond and checkpoint rules below. A saved walk needs one accepted segment adding distance. Eligible walks add one Bond point. Practice leaves both Bond and the journal alone. See the [build record](../../docs/design/receipts/LENS_STANDALONE_REVIEW.md) for current evidence and remaining editor and device checks.
+
 Doc letter **L**. This is an executable checklist. The primary executor is an agent that drives Lens Studio through its MCP server on Danny's Mac. A human can follow the "Human" path for every step.
 
 Steps are numbered `LSB-NNN`. Run them in order. A step is done only when its **Verify** line passes. Every step ends in one of two ways: PASS, or STOP with a filed defect. Do not skip steps and do not reorder them.

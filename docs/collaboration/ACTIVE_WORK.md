@@ -4,7 +4,9 @@ This file is a repository-readable coordination surface for humans and coding ag
 
 [Issue #30](https://github.com/Zero-State-LLC/Waykin/issues/30) and
 [draft #31](https://github.com/Zero-State-LLC/Waykin/pull/31) integrate the iPhone
-experience and standalone Lens distance work. See the [handoff](../handoff/NEXT.md)
+experience, shared distance and [standalone SPECS scene](../design/receipts/LENS_STANDALONE_REVIEW.md).
+Codex owns the implementation on **work/waykin-shared-walks**. The first
+scene revision is **e6e6089**. Use the draft for the current candidate. See the [handoff](../handoff/NEXT.md)
 for current review scope and evidence.
 
 The 2026-10-13 snapshot follows (SPECS 27 core-port intake). Historical iOS rows below

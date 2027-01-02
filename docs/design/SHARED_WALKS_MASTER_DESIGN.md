@@ -36,7 +36,7 @@ These are source observations except for the reproduced numerical failure. No wa
 | Where should the build land? | Public Zero State issue and draft PR with Mac CI | Merge, archive, publication to a store or deployment |
 | What counts? | One accepted moving segment. No additional time or distance goal. | A fix alone or a reward for opening the app |
 | How does Lira greet me? | Recall on Home, with AR by choice and visual and audio continuity | Automatic camera prompts or nagging |
-| How broad is this build? | Integrate the prior port and resolve distance alongside the phone journey | Calling a port a working Lens scene |
+| How broad is this build? | Build the standalone scene alongside the phone journey and verify shared distance | Calling a port a working Lens scene |
 | What about changed threshold decisions? | Adopt shared WGS84 in the draft, retain history and thresholds, demand exact replay | Tolerance expansion or rewriting history |
 
 ## The experience, screen by screen
@@ -79,11 +79,17 @@ The Swift engine owns accepted distance. The app decides whether this session is
 
 **Review the boundaries before each extension.** A new activity needs movement integrity and its own field evidence. Another rendering target consumes the same semantic state. A different relationship rule needs a forward-only decision for existing history. New personal data needs an explicit retention rationale. The current design requires no network, account, generative service, location archive, new companion, currency or additional persistent metric.
 
+## Walking with glasses
+
+The [SPECS scene](../../spectacles/WaykinLens/README.md) gives a new walker a short introduction and a practice walk before any request for location. A returning walker sees one saved moment, can review up to five and can change Reduce Motion. Home always offers a route into practice. During a walk the HUD keeps Pause and End within one action. In a quiet stretch Lira stays beside the walker. After an interruption, recovery offers to keep an eligible walk or discard it. A failed save never claims a Bond increase.
+
+The phone and glasses share movement, event meaning and memory selection. Each keeps its own local journal. The glasses use three audio channels and a pooled world panel. Pinch targeting is primary, with direct contact on supporting runtimes. The assumed ground is 1.45 m below the head. See [ADR-0006](../decisions/ADR-0006-standalone-lens.md) for the native controls and the [build record](receipts/LENS_STANDALONE_REVIEW.md) for the evidence behind this decision.
+
 ## Release evidence
 
 1. After installing the locked TypeScript dependencies, run **node scripts/check_shared_distance.mjs** on a Mac. Compare the generated Lens ES2019 helper to the Swift shipping implementation at both optimization levels on 60,175 coordinate pairs. Replay Swift debug and release outputs, all six vector families and TypeScript source compiled for ES2019. Include awkward latitudes, the antimeridian, threshold edges, rejection, pause and reset. Preserve the numeric migration report.
 2. Verify app-model outcomes for preview, no movement, an eligible walk, denial, interruption, idempotence, store failure and reopening. Exercise the phone UI in the simulator. Check text scaling, labels and escape paths with camera unavailable.
 3. On the exact candidate build, observe the authored Ember Fox replacing its fallback. Then repeat daylight walks with and without AR, with interrupted audio, poor signal and optional Health access. Follow [the physical protocol](../PHYSICAL_DEVICE_WALK_VALIDATION.md) and [field protocol](../FIELD_TEST_PROTOCOL.md). Pair privacy-filtered receipts with manual observations.
-4. For SPECS 27, run the same vectors in the editor and on hardware, attach a real scene and adapters, and complete the separate Lens acceptance matrix. The phone may be reviewed independently. Release of either target requires its own evidence.
+4. For SPECS 27, run the same vectors in the editor and on hardware, inspect the saved scene and adapters, and complete the separate Lens acceptance matrix. The phone may be reviewed independently. Release of either target requires its own evidence.
 
 **No release claim** follows from the design, a green build or a simulator. The next investment depends on observed readability, reliable local saves and voluntary return.

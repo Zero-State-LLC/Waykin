@@ -29,7 +29,7 @@ THE SOFTWARE.
 // Copyright (c) Charles Karney (2011-2025). MIT/X11; see notice above.
 // Distance-only transcription matched to PortableGeodesic.swift.
 import {portableSin as sin, portableCos as cos, portableAtan2 as atan2,
-  portableSqrt as sqrt, portableCbrt as cbrt} from './portableMath.js';
+  portableSqrt as sqrt, portableCbrt as cbrt} from './portableMath';
 
 const pi = 3.141592653589793, degree = pi / 180;
 const a = 6378137, f = 1 / 298.257223563, f1 = 1 - f;

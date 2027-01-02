@@ -93,7 +93,9 @@ render() {
     base="$(basename -- "$src")"
     {
       printf '%s\n' "$HEADER"
-      cat -- "$src"
+      # The ESM package spells emitted paths with .js. Lens resolves source assets
+      # by extensionless name. Adapt only local import/export specifiers.
+      sed -E "s@(from ['\"]\\./[[:alnum:]_-]+)\\.js(['\"];)\$@\\1\\2@" "$src"
     } > "$out_dir/$base"
   done
 }

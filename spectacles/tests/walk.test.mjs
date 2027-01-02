@@ -5,14 +5,14 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 const load = name => createRequire(import.meta.url)(join(process.env.WAYKIN_LENS_BUILD, name + ".js"));
-const { Session } = load("logic/session");
+const { Session, remembered } = load("logic/session");
 const { Journal, keys, errors } = load("logic/storage");
 const { Mixer, Placement, Pose, PowerGuard } = load("logic/feedback");
 const { Panels } = load("logic/panels");
 const { AudioExperienceLayer, WORLD_EVENT_KINDS } = load("core/index");
 const epoch = 1722000000;
 
-function harness(map = new Map(), start = epoch, skip = true) {
+function harness(map = new Map(), start = epoch, skip = true, battery) {
   let now = start;
   const calls = [], sounds = [], logs = [], controls = [], writes = [];
   const store = {
@@ -21,7 +21,7 @@ function harness(map = new Map(), start = epoch, skip = true) {
     remove: k => map.delete(k)
   };
   const app = new Session({
-    store, now: () => now, log: line => logs.push(line),
+    store, battery, now: () => now, log: line => logs.push(line),
     locate: (ok, fail) => calls.push({ ok, fail }), release: () => {},
     play: (sound, done) => { sounds.push(sound); done(); },
     control: action => controls.push(action)
@@ -283,4 +283,77 @@ test("15 and 20 minute prompts, 30 minute end, bounded diagnostics on a full syn
   assert.ok(receipt.timeline.length <= 200);
   assert.ok(receipt.accepted > 1200);
   assert.equal(receipt.bondAfter,13);
+});
+
+test("seed 42 smoke output and saved sentences match the Swift sources", () => {
+  const h=harness(); h.press("Demo Walk");
+  const vector = JSON.parse(readFileSync("Tests/Vectors/seed-event/weight-boundary.json"));
+  assert.ok(h.logs.includes("WAYKIN_RNG " + vector.rngStream.slice(0,4).join(" ")));
+  const swift=readFileSync("App/SharedWalk.swift","utf8");
+  for (const kind of WORLD_EVENT_KINDS) assert.ok(swift.includes(remembered([kind])),kind);
+  assert.equal(remembered(["pursuitFades","bondMoment"]), remembered(["pursuitFades"]));
+  assert.equal(remembered(["companionMovesAhead","quietInterval"]), "Lira took a few steps ahead of you.");
+  assert.equal(remembered([]), "It was a quiet walk. Lira stayed beside you.");
+});
+
+test("cached fixes before start and resume cannot provide either anchor", () => {
+  const h=harness(); h.press("Begin Walk"); h.sample(0,{timestamp:epoch-2});
+  assert.equal(h.app.state,"acquiringFix");
+  h.step(); h.sample(2); h.press("Pause"); h.step(8); h.press("Resume");
+  h.step(); h.sample(18,{timestamp:epoch+7});
+  h.step(); h.sample(20);
+  assert.equal(h.app.distance,0);
+  h.press("End"); assert.equal(h.app.result.saved,false);
+});
+
+test("one phrase stays visible for four seconds, with the newest pending event winning", () => {
+  const h=harness(); h.press("Demo Walk");
+  assert.equal(h.panels.current().title,"Lira is listening.");
+  h.app.event="companionMovesAhead"; h.run(2);
+  assert.equal(h.panels.current().title,"Lira is listening.");
+  h.app.event="distantPresence"; h.run(2.1);
+  assert.equal(h.panels.current().title,"Something is keeping pace.");
+});
+
+test("failed commit stays recoverable and can be retried exactly once", () => {
+  const h=harness(); h.move(); const write=h.store.putString;
+  h.store.putString=(k,v)=>{ if(k===keys.profile) throw Error("full"); write(k,v); };
+  h.press("End"); h.press("Done");
+  assert.equal(h.app.state,"recoveryOffer");
+  h.store.putString=write;
+  h.press("Show summary"); h.press("Done");
+  assert.equal(h.app.journal.profile.bondLevel,13);
+  assert.equal(h.map.has(keys.checkpoint),false);
+});
+
+test("battery change warns for four seconds once, then ends a paused walk only once", () => {
+  const h = harness();
+  h.move();
+  const change = (level, charging=false) => h.app.batteryChanged({batteryLevel:level,isCharging:charging});
+  change(7,true); change(-1); change(NaN); change(16);
+  assert.equal(h.app.lowBattery,false);
+  change(15); h.step(3); change(14);
+  assert.equal(h.panels.current().body, "Battery low. Your walk will end soon.");
+  h.step(1); change(9); assert.equal(h.app.lowBattery,false);
+  h.press("Pause"); change(8); change(7);
+  assert.equal(h.app.result.reason,"power");
+  assert.equal(h.app.result.saved,true);
+  assert.equal(h.logs.filter(l=>l.startsWith("WAYKIN_RECEIPT")).length,1);
+  h.press("Done"); change(0); assert.equal(h.app.state,"home");
+  h.press("Demo Walk"); change(12); assert.equal(h.app.lowBattery,true);
+  change(12,true); assert.equal(h.app.lowBattery,false);
+  change(7); assert.equal(h.app.result.saved,false);
+  assert.equal(h.app.journal.profile.memories.length,1);
+});
+
+test("an initial critical battery reading never awards a first fix or practice", () => {
+  const h=harness(new Map(),epoch,true,()=>({batteryLevel:8,isCharging:false}));
+  h.press("Begin Walk"); h.sample(0);
+  assert.equal(h.app.state,"summary");
+  assert.equal(h.app.result.reason,"power");
+  assert.equal(h.app.result.saved,false);
+  assert.equal(h.map.has(keys.checkpoint),false);
+  h.press("Done"); h.press("Demo Walk");
+  assert.equal(h.app.state,"summary");
+  assert.equal(h.app.journal.profile.memories.length,0);
 });

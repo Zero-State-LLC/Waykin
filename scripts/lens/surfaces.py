@@ -95,6 +95,10 @@ surface("Shadow", white, shadow)
 surface("Echo", [.81, .69, .55, .22])
 surface("Fallback", [.81, .69, .55, 1], ball=True)
 surface("Point", [1, .75, .22, 1], ball=True)
+for name, rgb in (("Investigate", "E0B040"), ("Alert", "D17A4A"), ("Celebrate", "D4A45A")):
+    # glTF base-color factors are linear. Keep the indicator palette independent of the body atlas.
+    color = [((int(rgb[start:start+2], 16) / 255 + .055) / 1.055) ** 2.4 for start in (0, 2, 4)]
+    surface(name, color + [1], ball=True)
 doc["buffers"].append(dict(byteLength=len(data)))
 js = json.dumps(doc, separators=(",", ":")).encode()
 js += b" " * (-len(js) % 4)

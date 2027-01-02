@@ -43,10 +43,15 @@ test("SPECS scene, World camera, complete ownership and all typed controller inp
   for (const [,id] of graph.matchAll(/!<reference(?:\.\w+)?> ([\da-f-]+)/g)) {
     assert.ok(/^[0-]+$/.test(id)||ids.has(id)||assets.includes(id), "dangling reference "+id);
   }
+  const entry = source("Assets/Scripts/Waykin.ts.meta");
+  const assetId = entry.match(/PrimaryAsset: !<reference> ([\da-f-]+)/)[1];
+  assert.ok(graph.includes("ScriptAsset: !<reference> "+assetId));
+  assert.ok(source("Assets/Scene.scene.meta").includes("PrimaryAsset: !<reference> "+project.match(/sceneId: ([\da-f-]+)/)[1]));
   const script = source("Assets/Scripts/Waykin.ts");
   const inputs = [...script.matchAll(/@input\s+(\w+): (\w+);/g)];
   assert.equal(inputs.length,15);
   for(const [,name,type] of inputs) {
+    assert.ok(entry.includes(name+": !<reference."+type+">"), "input metadata "+name);
     const id=graph.match(new RegExp(name+": !<reference\\."+type+"> ([a-f0-9-]+)"))?.[1];
     assert.ok(id && !/^[0-]+$/.test(id), "unbound "+name);
     if (ids.has(id)) assert.equal(ids.get(id), type);
@@ -56,7 +61,9 @@ test("SPECS scene, World camera, complete ownership and all typed controller inp
       assert.ok(source("Assets/"+path+".meta").includes("PrimaryAsset: !<reference> "+id), name);
     }
   }
-  assert.match(script,/LensStudio:RawLocationModule/);
+  const location = source("Assets/Scripts/adapters/LocationAdapter.ts");
+  assert.match(location,/LensStudio:RawLocationModule/);
+  assert.doesNotMatch(location,/InternetModule|RemoteService|\.heading|fetch\(/);
   assert.doesNotMatch(script,/InternetModule|RemoteService|\.heading|fetch\(/);
   for(const name of ["Intro","Safety","Permissions","Hud","Memories","Summary","Error","Recovery","Debug"]) {
     assert.match(graph,new RegExp("Name: "+name+"Panel\\r?\\n  Enabled: false"));
@@ -80,7 +87,7 @@ test("single-draw Dawn mesh, six actual clips, bounded skin, texture and project
     ["Alert","Celebrate","Follow","Idle","Investigate","Spawn"].map(x=>"Lira_"+x));
   assert.ok(model.animations.every(a=>a.channels.length>0 && a.samplers.some(s=>model.accessors[s.input].count>1)));
   assert.deepEqual(glb("UI/Surfaces.glb").nodes.map(n=>n.name),
-    ["Night","Guide","Neutral","Hover","Glyph","Shadow","Echo","Fallback","Point"]);
+    ["Night","Guide","Neutral","Hover","Glyph","Shadow","Echo","Fallback","Point","Investigate","Alert","Celebrate"]);
   for(const [name,w,h] of [["Publish/Icon",512,512],["Publish/Preview_3x4",1080,1440],
     ["UI/Lira_Glyph_Dawn",256,256],["Lira/lira_shadow_256",256,256]]) {
     const png=bytes("Assets/"+name+".png");
@@ -105,4 +112,21 @@ test("nine approved PCM tracks, stereo exceptions, no launch or reveal, decoded 
     total+=wav.readUInt32LE(wav.indexOf("data")+4);
   }
   assert.ok(total>0 && total<=4e6);
+});
+
+test("all local assets have importer metadata, with no dangling metadata or editor-only dependencies",()=>{
+  const inventory = new Set(files);
+  for(const path of inventory) {
+    if (path.endsWith(".meta")) {
+      assert.ok(inventory.has(path.slice(0,-5)), "missing asset for "+path);
+      continue;
+    }
+    assert.ok(inventory.has(path+".meta"),"missing metadata for "+path);
+    if (!path.endsWith(".ts")) continue;
+    const code=readFileSync(path,"utf8");
+    for(const [,id] of code.matchAll(/(?:from\s+|require\(\s*)["']([^"']+)["']/g)) {
+      if(id.startsWith(".")) assert.ok(inventory.has(join(path,"..",id+".ts")),"unresolved "+id+" in "+path);
+      else assert.ok(["LensStudio:RawLocationModule","LensStudio:GestureModule","LensStudio:SpecsInteractionModule"].includes(id),id);
+    }
+  }
 });

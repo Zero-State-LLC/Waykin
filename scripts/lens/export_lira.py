@@ -20,6 +20,19 @@ bpy.context.view_layer.update()
 
 palette = ['E8D9C4', '35515B', 'D4A45A', '7A9E99', 'BE7359', 'FFEFA3', 'B1FBF3', 'FFF5E5']
 slots = {name: i for i, name in enumerate(('Body', 'Accent', 'Glow', 'Filament', 'InnerEar', 'Eyes'))}
+# Keep the authored eyes and add two inset shapes for readability at distance.
+for side in (-1, 1):
+    for kind, radius, pos in [
+        ("Pupil", (.012, .0075, .0175), (side * .040, -.245, .425)),
+        ("Reflection", (.0047, .0038, .0055), (side * .040 - .004, -.252, .433))
+    ]:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, location=pos)
+        eye = bpy.context.object
+        eye.name = kind + ("L" if side > 0 else "R")
+        eye.scale = radius
+        eye.data.materials.append(bpy.data.materials["MAT_Lira_Accent"])
+        eye.vertex_groups.new(name="Head").add(list(range(len(eye.data.vertices))), 1, 'REPLACE')
+bpy.context.view_layer.update()
 meshes = []
 for obj in list(scene.objects):
     if obj.type != 'MESH':
@@ -42,6 +55,13 @@ for obj in list(scene.objects):
         dec.ratio = 0.56
         bpy.ops.object.modifier_apply(modifier=dec.name)
     # Assign one strip per colour. Shade with static local normals, never real-world light.
+    if obj.name.startswith("Lira_InnerEar"):
+        world.translation.y -= .017
+        world.translation.z -= .009
+    if obj.name.startswith("Lira_TempleMark"):
+        world.translation.z += .009
+    if obj.name == "CoreGlow":
+        world.translation.y -= .013
     obj.data.transform(world)
     obj.matrix_world = world.Identity(4)
     obj.data.update()
@@ -52,11 +72,11 @@ for obj in list(scene.objects):
         kind = obj.data.materials[face.material_index].name.removeprefix('MAT_Lira_')
         if obj.name.startswith('Filament'):
             kind = 'Filament' if obj.name == 'Filament' else 'Glow'
-        shade = slots[kind]
+        shade = 7 if obj.name.startswith("Reflection") else slots[kind]
         for i in face.loop_indices:
             v = obj.data.vertices[obj.data.loops[i].vertex_index]
             light = v.normal.dot(Vector((0.39, -0.48, 0.78)))
-            u = 0.94 if shade in (2, 5) else 0.5 + 0.47 * light
+            u = 0.94 if shade in (2, 5, 7) else 0.5 + 0.47 * light
             uv.data[i].uv = (u, (shade + 0.5) / 8)
 
 bpy.ops.object.select_all(action='DESELECT')
@@ -105,6 +125,25 @@ body.data.materials.clear()
 body.data.materials.append(mat)
 for face in body.data.polygons:
     face.material_index = 0
+# Bake ground contact into Root in the native rig's local space at every exported frame.
+# Sample a whole action before adding keys, so corrections never feed the next sample.
+rig.animation_data.use_nla = False
+root = rig.pose.bones["Root"]
+basis = root.bone.matrix_local.to_3x3().inverted()
+for action in list(bpy.data.actions):
+    rig.animation_data.action = action
+    rig.animation_data.action_slot = action.slots[0]
+    samples = []
+    for frame in range(int(action.frame_range.x), int(action.frame_range.y) + 1):
+        scene.frame_set(frame)
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        floor = min((ev.matrix_world @ v.co).z for v in ev.data.vertices)
+        samples.append((frame, root.location.copy() + basis @ Vector((0, 0, -floor / factor))))
+    for frame, pos in samples:
+        root.location = pos
+        root.keyframe_insert(data_path="location", frame=frame)
+rig.animation_data.action = bpy.data.actions["Lira_Idle"]
+scene.frame_set(1)
 rig.select_set(True)
 bpy.ops.export_scene.gltf(
     filepath=str(target), export_format='GLB', use_selection=True, export_yup=True,
