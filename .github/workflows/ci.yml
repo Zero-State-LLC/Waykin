@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 Tools/version.py check
       - run: python3 -m unittest discover -s tests -p test_skill_recipes.py
+      - run: python3 -m unittest discover -s tests -p test_lens_audio.py
       - run: make check-core-isolation test-core-isolation check-lira-usdz validate-collaboration
 
   # TypeScript core: parity tests against the committed Swift-generated vectors,

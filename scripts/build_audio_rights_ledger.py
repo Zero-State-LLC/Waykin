@@ -70,7 +70,7 @@ def build(root: Path, sound_root: Path, project: str, prefix: str,
         counts[category] += 1
         assets.append({
             "asset_id": asset_id_for(path.relative_to(sound_root)),
-            "path": str(relative),
+            "path": relative.as_posix(),
             "master_sha256": sha256_file(path),
             "bytes": path.stat().st_size,
             "source_class": source_class,

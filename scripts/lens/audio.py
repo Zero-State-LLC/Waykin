@@ -1,5 +1,6 @@
 """Convert the nine approved in-repo masters. Run from the repo root with ffmpeg on PATH."""
 from pathlib import Path
+import hashlib
 import json
 import re
 import subprocess
@@ -19,9 +20,14 @@ def measure(path, channels):
     return json.loads(re.search(r'\{[^{}]*"input_i"[^{}]*\}', result.stderr)[0])
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     size = 0
+    records = []
     for name in sorted(STEREO | MONO):
         source = Path('App/Resources/Audio') / (name + '.wav')
         output = ROOT / source.name
@@ -42,10 +48,16 @@ def main():
         print(name, layout, check['input_i'], 'LUFS', check['input_tp'], 'dBTP')
         assert float(check['input_tp']) <= -3.0
         assert abs(float(check['input_i']) + 18) <= 0.5
+        records.append({"source": source.as_posix(), "source_sha256": digest(source),
+                        "output": output.as_posix(), "output_sha256": digest(output)})
         with wave.open(str(output)) as wav:
             size += wav.getnchannels() * wav.getsampwidth() * wav.getnframes()
     print('PCM bytes', size)
     assert size <= 4_000_000
+    # This records the conversion. Keep owner evidence and review decisions out of this generator.
+    manifest = Path("docs/audio/rights/LENS_CONVERSIONS.json")
+    payload = json.dumps({"generated_by": "scripts/lens/audio.py", "files": records}, indent=2)
+    manifest.write_bytes((payload + "\n").encode("utf-8"))
 
 
 if __name__ == '__main__':

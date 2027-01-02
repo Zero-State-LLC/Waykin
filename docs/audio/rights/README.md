@@ -10,6 +10,12 @@
 python3 scripts/validate_audio_rights.py
 ```
 
+## Standalone SPECS review
+
+The [conversion inventory](LENS_CONVERSIONS.json) pairs each of the nine review WAVs with the exact master and output digests. The Lens excludes the launch theme and companion reveal. Regenerate the inventory with **python scripts/lens/audio.py**. Run **python -m unittest discover -s tests -p test_lens_audio.py** to verify the mapping, including master hashes against the ledger.
+
+The inventory conveys no permissions. **python scripts/validate_audio_rights.py** checks the iPhone masters. Passing **--sounds spectacles/WaykinLens/Assets/Audio** inspects the Lens outputs separately. The nine derivatives lack individual release records. The owner still needs to verify the master evidence, modification rights and intended platform before any distribution. Keep private records out of this public repository.
+
 ## Provenance correction (2026-08-11)
 
 `docs/AUDIO_ASSET_CONTRACT.md` previously described these cues as *"owner-rendered …

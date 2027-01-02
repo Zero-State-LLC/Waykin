@@ -107,7 +107,7 @@ def main() -> int:
 
     music_cleared = 0
     for path in on_disk:
-        relative = str(path.relative_to(root))
+        relative = path.relative_to(root).as_posix()
         record = records.get(relative)
         if record is None:
             errors.append(f"{relative}: ships but has no rights ledger record")
@@ -169,7 +169,7 @@ def main() -> int:
                 elif ev.get("verification_status") != "verified":
                     errors.append(f"{relative}: evidence {ev_id} is not verified")
 
-    disk_paths = {str(p.relative_to(root)) for p in on_disk}
+    disk_paths = {p.relative_to(root).as_posix() for p in on_disk}
     for orphan in sorted(set(records) - disk_paths):
         warnings.append(f"{orphan}: ledger record has no file on disk (stale row)")
 
