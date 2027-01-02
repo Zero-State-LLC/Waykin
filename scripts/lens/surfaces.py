@@ -41,6 +41,7 @@ def accessor(values, kind, scalar="f"):
     flat = [x for row in values for x in row]
     item = dict(bufferView=view(struct.pack("<" + str(len(flat)) + scalar, *flat)), count=len(values),
                 type=kind, componentType=5126 if scalar == "f" else 5123)
+    doc["bufferViews"][item["bufferView"]]["target"] = 34963 if kind == "SCALAR" else 34962
     if kind == "VEC3":
         item.update(min=list(map(min, zip(*values))), max=list(map(max, zip(*values))))
     doc["accessors"].append(item)
@@ -61,7 +62,9 @@ def surface(name, color, image=None, ball=False):
             if x < w and y < h:
                 i = y * (w+1) + x
                 indices.extend([(j,) for j in (i, i+1, i+w+2, i, i+w+2, i+w+1)])
-    attr = dict(POSITION=accessor(vertices, "VEC3"), NORMAL=accessor(normals, "VEC3"), TEXCOORD_0=accessor(uv, "VEC2"))
+    attr = dict(POSITION=accessor(vertices, "VEC3"), NORMAL=accessor(normals, "VEC3"))
+    if image:
+        attr["TEXCOORD_0"] = accessor(uv, "VEC2")
     index = len(doc["nodes"])
     base = dict(baseColorFactor=color)
     if image:

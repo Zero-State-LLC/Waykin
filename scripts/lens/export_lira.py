@@ -112,7 +112,8 @@ atlas.filepath_raw = str(out / 'Dawn.png')
 atlas.file_format = 'PNG'
 atlas.save()
 mat = bpy.data.materials.new('Mat_Lira_Body_Dawn')
-mat.use_nodes = True
+if bpy.app.version < (5, 0, 0):
+    mat.use_nodes = True
 tree = mat.node_tree
 tree.nodes.clear()
 node = tree.nodes.new('ShaderNodeTexImage')
@@ -162,6 +163,15 @@ doc['materials'] = [dict(name=mat.name, extensions={'KHR_materials_unlit': {}},
                          pbrMetallicRoughness=dict(baseColorTexture=dict(index=0)))]
 doc['extensionsUsed'] = ['KHR_materials_unlit']
 doc['scenes'][0]['name'] = 'Scene'
+# Skinning uses the joint matrices. Only the joints should inherit the armature transform.
+# Keep the untransformed skinned geometry at scene root for strict glTF importers.
+node_id, node = next((i, n) for i, n in enumerate(doc['nodes']) if 'skin' in n)
+assert not {'translation', 'rotation', 'scale', 'matrix', 'children'}.intersection(node)
+roots = doc['scenes'][0]['nodes']
+if node_id not in roots:
+    parent = next(n for n in doc['nodes'] if node_id in n.get('children', []))
+    parent['children'].remove(node_id)
+    roots.append(node_id)
 packed = json.dumps(doc, separators=(',', ':')).encode()
 packed += b' ' * (-len(packed) % 4)
 target.write_bytes(struct.pack('<4sIII4s', b'glTF', 2, 20 + len(packed) + len(binary),

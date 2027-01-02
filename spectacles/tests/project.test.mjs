@@ -75,6 +75,10 @@ test("single-draw Dawn mesh, six actual clips, bounded skin, texture and project
   const model=glb("Lira/Lira_Spectacles.glb");
   assert.ok(bytes("Assets/Lira/Lira_Spectacles.glb").length<=4e6);
   assert.equal(model.skins.length,1);
+  const body = model.nodes.findIndex(node=>node.skin===0);
+  assert.ok(body>=0 && model.scenes[model.scene].nodes.includes(body),
+    "only joints inherit the armature transform");
+  assert.ok(!model.nodes.some(node=>node.children?.includes(body)));
   assert.equal(model.skins[0].joints.length,25);
   assert.equal(model.meshes.length,1);
   assert.equal(model.meshes[0].primitives.length,1);
@@ -86,7 +90,16 @@ test("single-draw Dawn mesh, six actual clips, bounded skin, texture and project
   assert.deepEqual(model.animations.map(a=>a.name).sort(),
     ["Alert","Celebrate","Follow","Idle","Investigate","Spawn"].map(x=>"Lira_"+x));
   assert.ok(model.animations.every(a=>a.channels.length>0 && a.samplers.some(s=>model.accessors[s.input].count>1)));
-  assert.deepEqual(glb("UI/Surfaces.glb").nodes.map(n=>n.name),
+  const surfaces = glb("UI/Surfaces.glb");
+  for (const mesh of surfaces.meshes) {
+    const part=mesh.primitives[0];
+    const target=id=>surfaces.bufferViews[surfaces.accessors[id].bufferView].target;
+    assert.equal(target(part.indices),34963);
+    for (const id of Object.values(part.attributes)) assert.equal(target(id),34962);
+    const material=surfaces.materials[part.material].pbrMetallicRoughness;
+    assert.equal("TEXCOORD_0" in part.attributes,!!material.baseColorTexture);
+  }
+  assert.deepEqual(surfaces.nodes.map(n=>n.name),
     ["Night","Guide","Neutral","Hover","Glyph","Shadow","Echo","Fallback","Point","Investigate","Alert","Celebrate"]);
   for(const [name,w,h] of [["Publish/Icon",512,512],["Publish/Preview_3x4",1080,1440],
     ["UI/Lira_Glyph_Dawn",256,256],["Lira/lira_shadow_256",256,256]]) {

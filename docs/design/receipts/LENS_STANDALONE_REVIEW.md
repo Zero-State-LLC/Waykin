@@ -16,6 +16,8 @@ The [source project](../../../spectacles/WaykinLens/README.md) belongs to [draft
 | Artwork | Embedded surface materials and textures, 256 px glyph and shadow, 512 px icon and 1080 × 1440 preview art. | **scripts/lens/surfaces.py** and **spectacles/tests/project.test.mjs** |
 | Sound | Nine local 48 kHz PCM16 tracks, seven mono plus stereo quiet shift and Bond milestone. 2,219,520 decoded bytes. FFmpeg measured −18.20 to −17.87 LUFS and a maximum of −3.34 dBTP. No launch or reveal cue. | **scripts/lens/audio.py** and the project tests. File measurements cannot predict audibility outside. |
 
+The Khronos glTF Validator 2.0.0-dev.3.10 returned zero errors, warnings, informational messages and hints for both GLBs. The exporter now places the skin at scene root and the joints under the armature. A Blender comparison across six actions found identical world positions at 1,912,176 vertex samples after accounting for vertex order. Re-export can change vertex order and small shading details. Use the checked-in files for review.
+
 ## What the host checks close
 
 The source implements the pure logic and asset tasks in phases 2b and 2c. **session.ts** owns transitions, sample gating, timing, ending and receipts. **feedback.ts** owns pose, placement, mixer and frame pressure. **storage.ts** owns the profile and checkpoint. **panels.ts** owns copy and navigation. These consolidate the file sketches in [the checklist](../../../specs/001-spectacles-lira-walk/tasks.md). **batteryGuard.ts** and its adapter implement T206. The T054 comparison has run on the checked-in graph. A live editor dump remains open.
@@ -31,4 +33,4 @@ Spec 001's device and editor tasks retain their acceptance criteria. In particul
 
 ## NOT_COMPUTABLE · hardware and release
 
-Use [the field protocol](../../../specs/001-spectacles-lira-walk/quickstart.md) for #13. Confirm actual GPS acceptance, permission behavior, wearer safety, near and far input, visible ground contact, interruption, relaunch, sound, thermal behavior, draw budget, power and drain. Use the separate iPhone device protocol for iOS. No submission or release is authorized here.
+Use [the field protocol](../../../specs/001-spectacles-lira-walk/quickstart.md) for #13. Confirm actual GPS acceptance, permission behavior, wearer safety, near and far input, visible ground contact, interruption, relaunch, sound, thermal behavior, draw budget, power and drain. Use the separate iPhone device protocol for iOS. Keep the [audio rights evidence](../../audio/rights/AUDIO_RIGHTS_LEDGER.json) open for owner review before any second-platform distribution. No submission or release is authorized here.
